@@ -42,6 +42,7 @@
   let editing = $state.raw<Note | null>(null);
   let editingSeq = $state(0);
   let editText = $state("");
+  let staleDeleteId = $state<string | null>(null);
 
   const live = $derived(notes.find((note) => note.id === editing?.id));
   const shown = $derived(editing && !live ? [...notes, editing] : notes);
@@ -71,8 +72,10 @@
     else if (current) editingSeq = current.seq;
   }
 
-  function remove(note: Note) {
-    if (confirm("Delete this note?")) deleteNote(note.id);
+  async function remove(note: Note) {
+    if (!confirm("Delete this note?")) return;
+    const { current } = await deleteNote(note);
+    staleDeleteId = current?.deleted_at === null ? note.id : null;
   }
 </script>
 
@@ -97,6 +100,9 @@
 {/snippet}
 
 {#snippet noteView(note: Note)}
+  {#if note.id === staleDeleteId}
+    <p class="notice">Someone else changed this note, so it was not deleted. Delete again if you still want to.</p>
+  {/if}
   <p>{note.text}</p>
   <small>{new Date(note.updated_at).toLocaleString()}</small>
   <button onclick={() => startEdit(note)}>Edit</button>

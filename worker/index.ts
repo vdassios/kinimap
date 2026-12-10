@@ -54,24 +54,33 @@ function editNote(db: D1Database, note: NoteInput, now: number): D1PreparedState
     .bind(note.text, note.visitor, now, note.id, note.seq);
 }
 
-/** Adds a note, or edits it only if it still has the edit's base `seq`; otherwise answers 409 with the current row. */
-async function saveNote(db: D1Database, id: string, request: Request): Promise<Response> {
-  const note = toNote(id, await request.json().catch(() => null));
-  if (!note) return new Response("Bad note", { status: 400 });
-  const save = note.seq === undefined ? insertNote : editNote;
-  const saved = await save(db, note, Date.now()).first<Note>();
-  if (saved) return Response.json(saved);
+/** Answers with the changed row; if nothing changed, with 409 and the current row, or 404 when there is none. */
+async function answer(db: D1Database, id: string, changed: Note | null): Promise<Response> {
+  if (changed) return Response.json(changed);
   const current = await db.prepare("SELECT * FROM notes WHERE id = ?").bind(id).first<Note>();
   return current ? Response.json(current, { status: 409 }) : new Response("Not found", { status: 404 });
 }
 
-async function deleteNote(db: D1Database, id: string): Promise<Response> {
+/** Adds a note, or edits it only if it still has the edit's base `seq`. */
+async function saveNote(db: D1Database, id: string, request: Request): Promise<Response> {
+  const note = toNote(id, await request.json().catch(() => null));
+  if (!note) return new Response("Bad note", { status: 400 });
+  const save = note.seq === undefined ? insertNote : editNote;
+  return answer(db, id, await save(db, note, Date.now()).first<Note>());
+}
+
+/** Deletes a note only if it still has the `seq` the deleting visitor saw. */
+async function deleteNote(db: D1Database, id: string, seq: number): Promise<Response> {
+  if (!Number.isInteger(seq) || seq < 1) return new Response("Bad version", { status: 400 });
   const now = Date.now();
   const deleted = await db
-    .prepare(`UPDATE notes SET deleted_at = ?, updated_at = ?, seq = ${NEXT_SEQ} WHERE id = ? RETURNING *`)
-    .bind(now, now, id)
+    .prepare(
+      `UPDATE notes SET deleted_at = ?, updated_at = ?, seq = ${NEXT_SEQ}
+       WHERE id = ? AND seq = ? AND deleted_at IS NULL RETURNING *`,
+    )
+    .bind(now, now, id, seq)
     .first<Note>();
-  return deleted ? Response.json(deleted) : new Response("Not found", { status: 404 });
+  return answer(db, id, deleted);
 }
 
 function route(request: Request, db: D1Database): Promise<Response> | Response {
@@ -81,7 +90,7 @@ function route(request: Request, db: D1Database): Promise<Response> | Response {
   }
   const id = NOTE_PATH.exec(pathname)?.[1];
   if (id && request.method === "PUT") return saveNote(db, id, request);
-  if (id && request.method === "DELETE") return deleteNote(db, id);
+  if (id && request.method === "DELETE") return deleteNote(db, id, Number(searchParams.get("seq")));
   return new Response("Not found", { status: 404 });
 }
 

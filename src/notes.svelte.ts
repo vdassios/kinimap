@@ -71,5 +71,5 @@ export const refresh = () =>
 export const saveNote = (note: NoteInput) =>
   attempt(async () => apply([await call<Note>(`/${note.id}`, { method: "PUT", body: JSON.stringify(note) })]));
 
-export const deleteNote = (id: string) =>
-  attempt(async () => apply([await call<Note>(`/${id}`, { method: "DELETE" })]));
+export const deleteNote = (note: Note) =>
+  attempt(async () => apply([await call<Note>(`/${note.id}?seq=${note.seq}`, { method: "DELETE" })]));
