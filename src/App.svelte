@@ -37,7 +37,9 @@
     }).addTo(map);
 
     let popup: ReturnType<typeof mount> | undefined;
+    let resizeObserver: ResizeObserver | undefined;
     map.on("popupclose", () => {
+      resizeObserver?.disconnect();
       if (popup) unmount(popup);
       popup = undefined;
     });
@@ -46,7 +48,12 @@
       const content = document.createElement("div");
       content.addEventListener("click", (event) => event.stopPropagation());
       popup = mount(NotePopup, { target: content, props: { ...props, onclose: () => map.closePopup() } });
-      L.popup({ minWidth: 260, maxWidth: 320 }).setLatLng(latlng).setContent(content).openOn(map);
+      const leafletPopup = L.popup({ minWidth: 260, maxWidth: 320 }).setLatLng(latlng).setContent(content).openOn(map);
+      resizeObserver = new ResizeObserver(() => {
+        const overflow = (leafletPopup.getElement()?.getBoundingClientRect().top ?? 0) - node.getBoundingClientRect().top;
+        if (overflow < 0) map.panBy([0, overflow - 10]);
+      });
+      resizeObserver.observe(content);
     }
 
     fetch("/search-area.geojson")
