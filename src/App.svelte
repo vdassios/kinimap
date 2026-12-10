@@ -36,21 +36,15 @@
     return L.latLngBounds([south, west], [north, east]);
   }
 
-  const tagColours = $derived(
-    new Map(notesState.notes.filter((note) => note.kaek).map((note) => [note.kaek, colourOf(note.visitor)])),
-  );
-
-  function parcelStyle(colours: Map<string | null, string>) {
-    return (feature?: GeoJSON.Feature<GeoJSON.Geometry, Parcel>): L.PathOptions => {
-      const colour = colours.get(feature?.properties.kaek ?? null);
-      const verdict = feature && verdictOf(feature.properties);
-      return {
-        color: colour ?? "#ffd400",
-        weight: 2,
-        fillColor: verdict === "maybe" ? "url(#maybe-dots)" : verdict ? VERDICT_COLOURS[verdict] : undefined,
-        fillOpacity: verdict === "maybe" ? 1 : verdict ? 0.35 : 0,
-        bubblingMouseEvents: false,
-      };
+  function parcelStyle(feature?: GeoJSON.Feature<GeoJSON.Geometry, Parcel>): L.PathOptions {
+    const verdict = feature && verdictOf(feature.properties);
+    return {
+      color: verdict ? VERDICT_COLOURS[verdict] : "#ffd400",
+      weight: 2,
+      dashArray: verdict === "maybe" ? "6 4" : undefined,
+      fillColor: verdict === "maybe" ? "url(#maybe-dots)" : verdict ? VERDICT_COLOURS[verdict] : undefined,
+      fillOpacity: verdict === "maybe" ? 1 : verdict ? 0.35 : 0,
+      bubblingMouseEvents: false,
     };
   }
 
@@ -110,7 +104,7 @@
         candidatesLoaded = true;
       });
     $effect(() => {
-      if (candidatesLoaded) candidates.setStyle(parcelStyle(tagColours));
+      if (candidatesLoaded) candidates.setStyle(parcelStyle);
     });
 
     const markers = L.layerGroup().addTo(map);

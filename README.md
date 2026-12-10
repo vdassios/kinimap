@@ -2,9 +2,9 @@
 
 ## Purpose
 
-A shared satellite map for a group searching the Municipality of Athens for one property. It opens with every candidate parcel outlined in yellow. Anyone with the link can add notes to a parcel or drop a note anywhere on the map. Each visitor gets their own colour, so you can see who wrote what. A tagged parcel is outlined in the colour of its latest note's author.
+A shared satellite map for a group searching the Municipality of Athens for one property. It opens with every candidate parcel outlined in yellow. Anyone with the link can add notes to a parcel or drop a note anywhere on the map. Each visitor gets their own colour, shown next to their notes and on the notes they drop on the map, so you can see who wrote what.
 
-To record the group's call on a parcel, open it and choose YES, MAYBE, or NO. The parcel is then filled faint green, with yellow dots, or faint red. The latest choice wins for everyone. To clear it, click the highlighted button again.
+To record the group's call on a parcel, open it and choose YES, MAYBE, or NO. The parcel is then outlined in green, dashed yellow, or red, and filled faint green, with yellow dots, or faint red. A parcel without a verdict keeps its solid yellow outline. The latest choice wins for everyone. To clear it, click the highlighted button again.
 
 To find a place, type an address or a parcel's KAEK in the box at the top left and press Enter. An address zooms the map to it and circles it in white. Addresses are looked up with OpenStreetMap's Nominatim, limited to the municipality, so the box searches only on Enter, as Nominatim's usage policy requires. A KAEK finds only candidate parcels and opens the parcel's popup.
 
