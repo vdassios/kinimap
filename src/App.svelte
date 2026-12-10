@@ -70,11 +70,11 @@
       popup = undefined;
     });
     function openPopup(latlng: L.LatLng, props: Omit<ComponentProps<typeof NotePopup>, "onclose">) {
-      map.closePopup();
+      if (popup) return map.closePopup();
       const content = document.createElement("div");
       content.addEventListener("click", (event) => event.stopPropagation());
       popup = mount(NotePopup, { target: content, props: { ...props, onclose: () => map.closePopup() } });
-      const leafletPopup = L.popup({ minWidth: 260, maxWidth: 320 }).setLatLng(latlng).setContent(content).openOn(map);
+      const leafletPopup = L.popup({ minWidth: 260, maxWidth: 320, closeOnClick: false }).setLatLng(latlng).setContent(content).openOn(map);
       resizeObserver = new ResizeObserver(() => {
         const overflow = (leafletPopup.getElement()?.getBoundingClientRect().top ?? 0) - node.getBoundingClientRect().top;
         if (overflow < 0) map.panBy([0, overflow - 10]);
@@ -135,6 +135,7 @@
         if (!parcel) return `No candidate parcel has KAEK ${kaek}.`;
         const bounds = (parcel as L.Polygon).getBounds();
         map.fitBounds(bounds, { maxZoom: 19, animate: false });
+        map.closePopup();
         parcel.fire("click", { latlng: bounds.getCenter() });
         return "";
       }
