@@ -1,16 +1,8 @@
+import type { Note } from "../src/note";
+
 export interface Env {
   DB: D1Database;
   MAP_KEY: string;
-}
-
-interface Note {
-  id: string;
-  kaek: string | null;
-  lat: number | null;
-  lng: number | null;
-  text: string;
-  visitor: string;
-  updated_at: number;
 }
 
 type Place = Pick<Note, "kaek" | "lat" | "lng">;

@@ -1,0 +1,9 @@
+export interface Note {
+  id: string;
+  kaek: string | null;
+  lat: number | null;
+  lng: number | null;
+  text: string;
+  visitor: string;
+  updated_at: number;
+}
