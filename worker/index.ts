@@ -21,10 +21,10 @@ function toPlace({ kaek = null, lat = null, lng = null }: Record<string, unknown
 function toNote(id: string, body: unknown): NoteInput | null {
   if (typeof body !== "object" || body === null) return null;
   const fields = body as Record<string, unknown>;
-  const { text, visitor } = fields;
+  const { text, visitor, seq } = fields;
   if (typeof text !== "string" || !text.trim() || typeof visitor !== "string") return null;
   const place = toPlace(fields);
-  return place && { id, ...place, text, visitor };
+  return place && { id, ...place, text, visitor, seq: typeof seq === "number" ? seq : undefined };
 }
 
 /** Returns notes changed after the `since` sequence number, oldest first; a first load skips deleted notes. */
@@ -36,17 +36,33 @@ async function listChanges(db: D1Database, since: number): Promise<Response> {
   return Response.json(results);
 }
 
+function insertNote(db: D1Database, note: NoteInput, now: number): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO notes (id, kaek, lat, lng, text, visitor, updated_at, seq)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ${NEXT_SEQ}) ON CONFLICT DO NOTHING RETURNING *`,
+    )
+    .bind(note.id, note.kaek, note.lat, note.lng, note.text, note.visitor, now);
+}
+
+function editNote(db: D1Database, note: NoteInput, now: number): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE notes SET text = ?, visitor = ?, updated_at = ?, seq = ${NEXT_SEQ}
+       WHERE id = ? AND seq = ? AND deleted_at IS NULL RETURNING *`,
+    )
+    .bind(note.text, note.visitor, now, note.id, note.seq);
+}
+
+/** Adds a note, or edits it only if it still has the edit's base `seq`; otherwise answers 409 with the current row. */
 async function saveNote(db: D1Database, id: string, request: Request): Promise<Response> {
   const note = toNote(id, await request.json().catch(() => null));
   if (!note) return new Response("Bad note", { status: 400 });
-  const saved = await db
-    .prepare(
-      `INSERT OR REPLACE INTO notes (id, kaek, lat, lng, text, visitor, updated_at, seq, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ${NEXT_SEQ}, NULL) RETURNING *`,
-    )
-    .bind(note.id, note.kaek, note.lat, note.lng, note.text, note.visitor, Date.now())
-    .first<Note>();
-  return Response.json(saved);
+  const save = note.seq === undefined ? insertNote : editNote;
+  const saved = await save(db, note, Date.now()).first<Note>();
+  if (saved) return Response.json(saved);
+  const current = await db.prepare("SELECT * FROM notes WHERE id = ?").bind(id).first<Note>();
+  return current ? Response.json(current, { status: 409 }) : new Response("Not found", { status: 404 });
 }
 
 async function deleteNote(db: D1Database, id: string): Promise<Response> {

@@ -10,4 +10,4 @@ export interface Note {
   deleted_at: number | null;
 }
 
-export type NoteInput = Pick<Note, "id" | "kaek" | "lat" | "lng" | "text" | "visitor">;
+export type NoteInput = Pick<Note, "id" | "kaek" | "lat" | "lng" | "text" | "visitor"> & { seq?: number };

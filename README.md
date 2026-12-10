@@ -4,7 +4,7 @@
 
 A shared satellite map for a group searching the Municipality of Athens for one property. It opens with every candidate parcel outlined in yellow. Anyone with the link can add notes to a parcel or drop a note anywhere on the map. Each visitor gets their own colour, so you can see who wrote what. A tagged parcel is filled with the colour of its latest note's author.
 
-There are no accounts. Your visitor colour comes from a random id kept in your browser's `localStorage`. Anyone with the link can edit or delete any note.
+There are no accounts. Your visitor colour comes from a random id kept in your browser's `localStorage`. Anyone with the link can edit or delete any note. If someone else changes or deletes a note while you edit it, your save is rejected and the popup shows their version. Your text stays in the editor, so you can copy from theirs and save again to replace their version.
 
 ## Data source
 

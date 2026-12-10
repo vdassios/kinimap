@@ -39,11 +39,15 @@
   );
 
   let draft = $state("");
-  let editingId = $state<string | null>(null);
+  let editing = $state.raw<Note | null>(null);
+  let editingSeq = $state(0);
   let editText = $state("");
 
+  const live = $derived(notes.find((note) => note.id === editing?.id));
+  const shown = $derived(editing && !live ? [...notes, editing] : notes);
+
   $effect(() => {
-    if (markerId && notes.length === 0) onclose();
+    if (markerId && shown.length === 0) onclose();
   });
 
   async function add() {
@@ -54,14 +58,16 @@
   }
 
   function startEdit(note: Note) {
-    editingId = note.id;
+    editing = note;
+    editingSeq = note.seq;
     editText = note.text;
   }
 
-  async function saveEdit(note: Note) {
-    if (!editText.trim()) return;
-    await saveNote({ ...note, text: editText.trim(), visitor: visitorId });
-    editingId = null;
+  async function saveEdit() {
+    if (!editing || !editText.trim()) return;
+    const current = await saveNote({ ...editing, text: editText.trim(), visitor: visitorId, seq: editingSeq });
+    if (current) editingSeq = current.seq;
+    else editing = null;
   }
 
   function remove(note: Note) {
@@ -96,10 +102,20 @@
   <button onclick={() => remove(note)}>Delete</button>
 {/snippet}
 
-{#snippet noteEditor(note: Note)}
+{#snippet noteEditor(base: Note)}
+  {#if !live}
+    <p class="notice">Someone else deleted this note. Copy your text if you need it.</p>
+  {:else if live.seq !== base.seq}
+    <p class="notice">
+      Someone else changed this note{live.seq === editingSeq ? ". Save again to replace their version" : ""}:
+    </p>
+    <blockquote>{live.text}</blockquote>
+  {/if}
   <textarea bind:value={editText} rows="3"></textarea>
-  <button onclick={() => saveEdit(note)}>Save</button>
-  <button onclick={() => (editingId = null)}>Cancel</button>
+  {#if live}
+    <button onclick={saveEdit}>Save</button>
+  {/if}
+  <button onclick={() => (editing = null)}>Cancel</button>
 {/snippet}
 
 {#snippet composer()}
@@ -112,13 +128,13 @@
     {@render details(parcel)}
   {/if}
 
-  {#if notes.length}
+  {#if shown.length}
     <ul>
-      {#each notes as note (note.id)}
+      {#each shown as note (note.id)}
         <li>
           <span class="dot" style:background={colourOf(note.visitor)}></span>
-          {#if editingId === note.id}
-            {@render noteEditor(note)}
+          {#if editing?.id === note.id}
+            {@render noteEditor(editing)}
           {:else}
             {@render noteView(note)}
           {/if}
@@ -171,6 +187,15 @@
   small {
     color: #666;
     margin-right: 6px;
+  }
+  .notice {
+    color: #b00020;
+  }
+  blockquote {
+    margin: 0 0 4px;
+    padding-left: 6px;
+    border-left: 3px solid #ccc;
+    white-space: pre-wrap;
   }
   textarea {
     box-sizing: border-box;
