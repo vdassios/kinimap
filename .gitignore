@@ -4,3 +4,4 @@ dist
 data/raw
 .handoff
 .dev.vars
+.claude/worktrees
