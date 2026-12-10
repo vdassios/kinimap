@@ -70,7 +70,10 @@
       popup = undefined;
     });
     function openPopup(latlng: L.LatLng, props: Omit<ComponentProps<typeof NotePopup>, "onclose">) {
-      if (popup) return map.closePopup();
+      if (popup) {
+        if (!notesState.unsaved) map.closePopup();
+        return;
+      }
       const content = document.createElement("div");
       content.addEventListener("click", (event) => event.stopPropagation());
       popup = mount(NotePopup, { target: content, props: { ...props, onclose: () => map.closePopup() } });

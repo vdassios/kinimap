@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A shared satellite map for a group searching the Municipality of Athens for one property. It opens with every candidate parcel outlined in yellow. Anyone with the link can add notes to a parcel or drop a note anywhere on the map. Each visitor gets their own colour, shown next to their notes and on the notes they drop on the map, so you can see who wrote what.
+A shared satellite map for a group searching the Municipality of Athens for one property. It opens with every candidate parcel outlined in yellow. Anyone with the link can add notes to a parcel or drop a note anywhere on the map. Each visitor gets their own colour, shown next to their notes and on the notes they drop on the map, so you can see who wrote what. To close a popup, click anywhere outside it. While the popup holds text you haven't saved, an outside click leaves it open, so close it with its × button instead.
 
 To record the group's call on a parcel, open it and choose YES, MAYBE, or NO. The parcel is then outlined in green, dashed yellow, or red, and filled faint green, with yellow dots, or faint red. A parcel without a verdict keeps its solid yellow outline. The latest choice wins for everyone. To clear it, click the highlighted button again.
 
