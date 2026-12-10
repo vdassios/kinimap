@@ -40,17 +40,24 @@ function apply(changes: Note[]): void {
   notesState.notes = [...known.values()].filter((note) => note.deleted_at === null).sort((a, b) => a.seq - b.seq);
 }
 
+interface Outcome {
+  ok: boolean;
+  current?: Note;
+}
+
 /** Runs a request and shows its error; on a version conflict, applies and returns the server's current note. */
-async function attempt(action: () => Promise<void>): Promise<Note | undefined> {
+async function attempt(action: () => Promise<void>): Promise<Outcome> {
   try {
     await action();
     notesState.error = "";
+    return { ok: true };
   } catch (error) {
     if (error instanceof Conflict) {
       apply([error.current]);
-      return error.current;
+      return { ok: false, current: error.current };
     }
     notesState.error = error instanceof Error ? error.message : String(error);
+    return { ok: false };
   }
 }
 

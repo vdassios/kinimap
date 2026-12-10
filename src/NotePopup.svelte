@@ -52,7 +52,8 @@
 
   async function add() {
     if (!place || !draft.trim()) return;
-    await saveNote({ id: crypto.randomUUID(), ...place, text: draft.trim(), visitor: visitorId });
+    const { ok } = await saveNote({ id: crypto.randomUUID(), ...place, text: draft.trim(), visitor: visitorId });
+    if (!ok) return;
     draft = "";
     if (!parcel) onclose();
   }
@@ -65,9 +66,9 @@
 
   async function saveEdit() {
     if (!editing || !editText.trim()) return;
-    const current = await saveNote({ ...editing, text: editText.trim(), visitor: visitorId, seq: editingSeq });
-    if (current) editingSeq = current.seq;
-    else editing = null;
+    const { ok, current } = await saveNote({ ...editing, text: editText.trim(), visitor: visitorId, seq: editingSeq });
+    if (ok) editing = null;
+    else if (current) editingSeq = current.seq;
   }
 
   function remove(note: Note) {
