@@ -2,7 +2,9 @@
 
 ## Purpose
 
-A shared satellite map for a group searching the Municipality of Athens for one property. It opens with every candidate parcel outlined in yellow. Anyone with the link can add notes to a parcel or drop a note anywhere on the map. Each visitor gets their own colour, so you can see who wrote what. A tagged parcel is filled with the colour of its latest note's author.
+A shared satellite map for a group searching the Municipality of Athens for one property. It opens with every candidate parcel outlined in yellow. Anyone with the link can add notes to a parcel or drop a note anywhere on the map. Each visitor gets their own colour, so you can see who wrote what. A tagged parcel is outlined in the colour of its latest note's author.
+
+To record the group's call on a parcel, open it and choose YES, MAYBE, or NO. The parcel is then filled faint green, with yellow dots, or faint red. The latest choice wins for everyone. To clear it, click the highlighted button again.
 
 There are no accounts. Your visitor colour comes from a random id kept in your browser's `localStorage`. Anyone with the link can edit or delete any note. If someone else changes or deletes a note while you edit it, your save is rejected and the popup shows their version. Your text stays in the editor, so you can copy from theirs and save again to replace their version. A delete is rejected the same way if someone changed the note since your popup showed it.
 
@@ -35,7 +37,7 @@ The last extraction counted:
 
 The fetched count matched the service's own `returnCountOnly` total for the same area.
 
-Some parcels have no use at all: 714 parcels inside the municipality have an empty `DESCR`. The one checked by hand also shows a blank main use and no registered properties on the Ktimatologio map. 18 candidates touch at least one such parcel. That neighbour counts towards the popup's neighbour count but is missing from its list of neighbour uses, so it could be residential in reality. Check those candidates by hand.
+Some parcels have no use at all: 714 parcels inside the municipality have an empty `DESCR`. The one checked by hand also shows a blank main use and no registered properties on the Ktimatologio map. 18 candidates touch at least one such parcel. That neighbour counts towards the popup's neighbour count but is missing from its list of neighbour uses, so it could be residential in reality. Those candidates start as MAYBE until someone checks them by hand.
 
 To refresh the data, run the extraction:
 

@@ -1,4 +1,8 @@
 <script lang="ts" module>
+  import { VERDICTS, type Verdict } from "./note";
+
+  export const VERDICT_COLOURS: Record<Verdict, string> = { yes: "#22c55e", maybe: "#ffd400", no: "#ef4444" };
+
   export interface Parcel {
     kaek: string;
     use: string;
@@ -10,12 +14,13 @@
     prop_hor: number;
     neighbour_count: number;
     neighbour_uses: string[];
+    no_use_neighbour_count: number;
     link: string;
   }
 </script>
 
 <script lang="ts">
-  import { deleteNote, notesState, saveNote, type Note } from "./notes.svelte";
+  import { deleteNote, notesState, saveNote, saveVerdict, verdictOf, type Note } from "./notes.svelte";
   import { colourOf, visitorId } from "./visitor";
 
   interface Props {
@@ -104,6 +109,19 @@
   <a href={parcel.link} target="_blank" rel="noopener noreferrer">Άνοιγμα στο Κτηματολόγιο</a>
 {/snippet}
 
+{#snippet verdictButtons(parcel: Parcel)}
+  {@const current = verdictOf(parcel)}
+  <div class="verdicts">
+    {#each VERDICTS as verdict (verdict)}
+      <button
+        aria-pressed={current === verdict}
+        style:--colour={VERDICT_COLOURS[verdict]}
+        onclick={() => saveVerdict(parcel.kaek, current === verdict ? null : verdict)}>{verdict.toUpperCase()}</button
+      >
+    {/each}
+  </div>
+{/snippet}
+
 {#snippet noteView(note: Note)}
   {#if note.id === staleDeleteId}
     <p class="notice">Someone else changed this note, so it was not deleted. Delete again if you still want to.</p>
@@ -138,6 +156,7 @@
 <div class="popup">
   {#if parcel}
     {@render details(parcel)}
+    {@render verdictButtons(parcel)}
   {/if}
 
   {#if shown.length}
@@ -163,6 +182,22 @@
 <style>
   .popup {
     font-size: 13px;
+  }
+  .verdicts {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .verdicts button {
+    flex: 1;
+    border: 2px solid var(--colour);
+    border-radius: 4px;
+    background: #fff;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .verdicts button[aria-pressed="true"] {
+    background: var(--colour);
   }
   table {
     border-collapse: collapse;

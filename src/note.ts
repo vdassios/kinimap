@@ -12,4 +12,13 @@ export interface Note {
 
 export type NoteInput = Pick<Note, "id" | "kaek" | "lat" | "lng" | "text" | "visitor"> & { seq?: number };
 
-export const API_VERSION = 1;
+export const VERDICTS = ["yes", "maybe", "no"] as const;
+
+export type Verdict = (typeof VERDICTS)[number];
+
+export interface ParcelVerdict {
+  kaek: string;
+  verdict: Verdict | null;
+}
+
+export const API_VERSION = 2;

@@ -1,4 +1,4 @@
-import { API_VERSION, type Note, type NoteInput } from "../src/note";
+import { API_VERSION, VERDICTS, type Note, type NoteInput, type ParcelVerdict } from "../src/note";
 
 export interface Env {
   DB: D1Database;
@@ -8,6 +8,7 @@ export interface Env {
 type Place = Pick<Note, "kaek" | "lat" | "lng">;
 
 const NOTE_PATH = /^\/api\/notes\/([\w-]{1,64})$/;
+const VERDICT_PATH = /^\/api\/verdicts\/([\w-]{1,64})$/;
 
 const NEXT_SEQ = "(SELECT COALESCE(MAX(seq), 0) + 1 FROM notes)";
 
@@ -83,6 +84,26 @@ async function deleteNote(db: D1Database, id: string, seq: number): Promise<Resp
   return answer(db, id, deleted);
 }
 
+async function listVerdicts(db: D1Database): Promise<Response> {
+  const { results } = await db.prepare("SELECT kaek, verdict FROM verdicts").all<ParcelVerdict>();
+  return Response.json(results);
+}
+
+/** Sets a parcel's verdict, or clears it with `null`; the last save wins. */
+async function saveVerdict(db: D1Database, kaek: string, request: Request): Promise<Response> {
+  const body = await request.json().catch(() => null);
+  const verdict = (body as Partial<ParcelVerdict> | null)?.verdict;
+  if (verdict !== null && !VERDICTS.includes(verdict as never)) return new Response("Bad verdict", { status: 400 });
+  const saved = await db
+    .prepare(
+      `INSERT INTO verdicts (kaek, verdict) VALUES (?, ?)
+       ON CONFLICT (kaek) DO UPDATE SET verdict = excluded.verdict RETURNING kaek, verdict`,
+    )
+    .bind(kaek, verdict)
+    .first<ParcelVerdict>();
+  return Response.json(saved);
+}
+
 function route(request: Request, db: D1Database): Promise<Response> | Response {
   const { pathname, searchParams } = new URL(request.url);
   if (pathname === "/api/notes" && request.method === "GET") {
@@ -91,6 +112,9 @@ function route(request: Request, db: D1Database): Promise<Response> | Response {
   const id = NOTE_PATH.exec(pathname)?.[1];
   if (id && request.method === "PUT") return saveNote(db, id, request);
   if (id && request.method === "DELETE") return deleteNote(db, id, Number(searchParams.get("seq")));
+  if (pathname === "/api/verdicts" && request.method === "GET") return listVerdicts(db);
+  const kaek = VERDICT_PATH.exec(pathname)?.[1];
+  if (kaek && request.method === "PUT") return saveVerdict(db, kaek, request);
   return new Response("Not found", { status: 404 });
 }
 

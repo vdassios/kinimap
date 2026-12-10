@@ -1,15 +1,22 @@
-import { API_VERSION, type Note, type NoteInput } from "./note";
+import { API_VERSION, type Note, type NoteInput, type ParcelVerdict, type Verdict } from "./note";
 
-export type { Note };
+export type { Note, Verdict };
 
 export const mapKey = readKey();
 
-export const notesState = $state({ notes: [] as Note[], error: "", unsaved: false, outdated: false });
+export const notesState = $state({
+  notes: [] as Note[],
+  verdicts: {} as Record<string, Verdict | null>,
+  error: "",
+  unsaved: false,
+  outdated: false,
+});
 
 const OUTDATED = "The map was updated. Copy your text, then reload the page.";
 
 const known = new Map<string, Note>();
 let cursor = 0;
+let verdictSaves = 0;
 
 class Conflict extends Error {
   constructor(readonly current: Note) {
@@ -23,10 +30,10 @@ function readKey(): string | null {
   return localStorage.getItem("mapKey");
 }
 
-/** Sends a notes request; after a 426 it reloads the page, or, with unsaved text, stops sending requests. */
+/** Sends an API request; after a 426 it reloads the page, or, with unsaved text, stops sending requests. */
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (notesState.outdated) throw new Error(OUTDATED);
-  const response = await fetch(`/api/notes${path}`, {
+  const response = await fetch(`/api${path}`, {
     ...init,
     headers: { "X-Map-Key": mapKey ?? "", "X-Api-Version": String(API_VERSION) },
   });
@@ -70,15 +77,33 @@ async function attempt(action: () => Promise<void>): Promise<Outcome> {
   }
 }
 
+function applyVerdicts(rows: ParcelVerdict[]): void {
+  for (const { kaek, verdict } of rows) notesState.verdicts[kaek] = verdict;
+}
+
+/** Returns a parcel's saved verdict; one never set is MAYBE when a neighbour has no recorded use. */
+export function verdictOf(parcel: { kaek: string; no_use_neighbour_count: number }): Verdict | null {
+  if (parcel.kaek in notesState.verdicts) return notesState.verdicts[parcel.kaek];
+  return parcel.no_use_neighbour_count > 0 ? "maybe" : null;
+}
+
 export const refresh = () =>
   attempt(async () => {
-    const changes = await call<Note[]>(`?since=${cursor}`);
+    const savesBefore = verdictSaves;
+    const [changes, verdicts] = await Promise.all([call<Note[]>(`/notes?since=${cursor}`), call<ParcelVerdict[]>("/verdicts")]);
     apply(changes);
     cursor = changes.at(-1)?.seq ?? cursor;
+    if (verdictSaves === savesBefore) applyVerdicts(verdicts);
   });
 
 export const saveNote = (note: NoteInput) =>
-  attempt(async () => apply([await call<Note>(`/${note.id}`, { method: "PUT", body: JSON.stringify(note) })]));
+  attempt(async () => apply([await call<Note>(`/notes/${note.id}`, { method: "PUT", body: JSON.stringify(note) })]));
 
 export const deleteNote = (note: Note) =>
-  attempt(async () => apply([await call<Note>(`/${note.id}?seq=${note.seq}`, { method: "DELETE" })]));
+  attempt(async () => apply([await call<Note>(`/notes/${note.id}?seq=${note.seq}`, { method: "DELETE" })]));
+
+export const saveVerdict = (kaek: string, verdict: Verdict | null) =>
+  attempt(async () => {
+    verdictSaves += 1;
+    applyVerdicts([await call<ParcelVerdict>(`/verdicts/${kaek}`, { method: "PUT", body: JSON.stringify({ verdict }) })]);
+  });

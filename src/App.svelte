@@ -1,11 +1,13 @@
 <script lang="ts">
   import * as L from "leaflet";
   import { mount, unmount, untrack, type ComponentProps } from "svelte";
-  import NotePopup, { type Parcel } from "./NotePopup.svelte";
-  import { mapKey, notesState, refresh } from "./notes.svelte";
+  import NotePopup, { VERDICT_COLOURS, type Parcel } from "./NotePopup.svelte";
+  import { mapKey, notesState, refresh, verdictOf } from "./notes.svelte";
   import { colourOf } from "./visitor";
 
   const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
+
+  let candidatesLoaded = $state(false);
 
   const tagColours = $derived(
     new Map(notesState.notes.filter((note) => note.kaek).map((note) => [note.kaek, colourOf(note.visitor)])),
@@ -14,10 +16,12 @@
   function parcelStyle(colours: Map<string | null, string>) {
     return (feature?: GeoJSON.Feature<GeoJSON.Geometry, Parcel>): L.PathOptions => {
       const colour = colours.get(feature?.properties.kaek ?? null);
+      const verdict = feature && verdictOf(feature.properties);
       return {
         color: colour ?? "#ffd400",
         weight: 2,
-        fillOpacity: colour ? 0.5 : 0,
+        fillColor: verdict === "maybe" ? "url(#maybe-dots)" : verdict ? VERDICT_COLOURS[verdict] : undefined,
+        fillOpacity: verdict === "maybe" ? 1 : verdict ? 0.35 : 0,
         bubblingMouseEvents: false,
       };
     };
@@ -70,16 +74,15 @@
       onEachFeature: (feature, layer) =>
         layer.on("click", (event) => openPopup(event.latlng, { parcel: feature.properties })),
     }).addTo(map);
-    function restyleCandidates() {
-      candidates.setStyle(parcelStyle(tagColours));
-    }
     fetch("/candidates.geojson")
       .then((response) => response.json())
       .then((data) => {
         candidates.addData(data);
-        restyleCandidates();
+        candidatesLoaded = true;
       });
-    $effect(restyleCandidates);
+    $effect(() => {
+      if (candidatesLoaded) candidates.setStyle(parcelStyle(tagColours));
+    });
 
     const markers = L.layerGroup().addTo(map);
     $effect(() => {
@@ -111,6 +114,11 @@
 </script>
 
 {#if mapKey}
+  <svg class="patterns" aria-hidden="true">
+    <pattern id="maybe-dots" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.6" fill={VERDICT_COLOURS.maybe} />
+    </pattern>
+  </svg>
   <div class="map" {@attach createMap}></div>
   {#if notesState.error}
     <p class="error">
@@ -127,6 +135,11 @@
 <style>
   .map {
     height: 100%;
+  }
+  .patterns {
+    position: absolute;
+    width: 0;
+    height: 0;
   }
   .error {
     position: absolute;
