@@ -8,6 +8,33 @@
   const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 
   let candidatesLoaded = $state(false);
+  let query = $state("");
+  let searchMessage = $state("");
+  let findPlace: ((query: string) => Promise<string>) | undefined;
+
+  async function search(event: SubmitEvent) {
+    event.preventDefault();
+    if (!query.trim() || !findPlace) return;
+    searchMessage = "Searching…";
+    searchMessage = await findPlace(query.trim()).catch(() => "Search failed. Try again.");
+  }
+
+  async function geocode(query: string, area: L.LatLngBounds) {
+    const params = new URLSearchParams({
+      q: query,
+      format: "jsonv2",
+      limit: "1",
+      viewbox: area.toBBoxString(),
+      bounded: "1",
+      "accept-language": "el",
+    });
+    const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`);
+    if (!response.ok) throw new Error(`Nominatim answered ${response.status}`);
+    const [place]: { boundingbox: [string, string, string, string] }[] = await response.json();
+    if (!place) return undefined;
+    const [south, north, west, east] = place.boundingbox.map(Number);
+    return L.latLngBounds([south, west], [north, east]);
+  }
 
   const tagColours = $derived(
     new Map(notesState.notes.filter((note) => note.kaek).map((note) => [note.kaek, colourOf(note.visitor)])),
@@ -28,7 +55,8 @@
   }
 
   function createMap(node: HTMLDivElement) {
-    const map = L.map(node).setView([37.9838, 23.7275], 14);
+    const map = L.map(node, { zoomControl: false }).setView([37.9838, 23.7275], 14);
+    L.control.zoom({ position: "topright" }).addTo(map);
     L.tileLayer(`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, {
       maxZoom: 21,
       maxNativeZoom: 19,
@@ -60,7 +88,7 @@
       resizeObserver.observe(content);
     }
 
-    fetch("/search-area.geojson")
+    const searchArea = fetch("/search-area.geojson")
       .then((response) => response.json())
       .then((area) => {
         const outline = L.geoJSON(area, {
@@ -68,6 +96,7 @@
           style: { color: "#fff", weight: 2, dashArray: "6 6", fill: false },
         }).addTo(map);
         map.fitBounds(outline.getBounds());
+        return outline.getBounds();
       });
 
     const candidates = L.geoJSON<Parcel>(undefined, {
@@ -103,6 +132,25 @@
       }
     });
 
+    const found = L.layerGroup().addTo(map);
+    findPlace = async (query) => {
+      found.clearLayers();
+      const kaek = query.replace(/\s/g, "");
+      if (/^\d{12}$/.test(kaek)) {
+        const parcel = candidates.getLayers().find((layer) => (layer as L.Polygon).feature?.properties.kaek === kaek);
+        if (!parcel) return `No candidate parcel has KAEK ${kaek}.`;
+        const bounds = (parcel as L.Polygon).getBounds();
+        map.fitBounds(bounds, { maxZoom: 19, animate: false });
+        parcel.fire("click", { latlng: bounds.getCenter() });
+        return "";
+      }
+      const bounds = await geocode(query, await searchArea);
+      if (!bounds) return "No address found in the municipality.";
+      map.fitBounds(bounds, { maxZoom: 19 });
+      L.circleMarker(bounds.getCenter(), { radius: 14, color: "#fff", weight: 3, fill: false, interactive: false }).addTo(found);
+      return "";
+    };
+
     map.on("click", (event) => openPopup(event.latlng, { latlng: event.latlng }));
     untrack(refresh);
     const timer = setInterval(refresh, 10_000);
@@ -120,6 +168,10 @@
     </pattern>
   </svg>
   <div class="map" {@attach createMap}></div>
+  <form class="search" onsubmit={search}>
+    <input type="search" bind:value={query} placeholder="Address or KAEK" aria-label="Address or KAEK" />
+    {#if searchMessage}<p>{searchMessage}</p>{/if}
+  </form>
   {#if notesState.error}
     <p class="error">
       {notesState.error}
@@ -140,6 +192,29 @@
     position: absolute;
     width: 0;
     height: 0;
+  }
+  .search {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 1000;
+    width: min(320px, calc(100% - 80px));
+    font-family: sans-serif;
+  }
+  .search input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 8px 10px;
+    border: 2px solid rgba(0, 0, 0, 0.2);
+    border-radius: 4px;
+    font-size: 14px;
+  }
+  .search p {
+    margin: 4px 0 0;
+    padding: 4px 8px;
+    background: #fff;
+    border-radius: 4px;
+    font-size: 13px;
   }
   .error {
     position: absolute;

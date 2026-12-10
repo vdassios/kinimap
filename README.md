@@ -6,6 +6,8 @@ A shared satellite map for a group searching the Municipality of Athens for one 
 
 To record the group's call on a parcel, open it and choose YES, MAYBE, or NO. The parcel is then filled faint green, with yellow dots, or faint red. The latest choice wins for everyone. To clear it, click the highlighted button again.
 
+To find a place, type an address or a parcel's KAEK in the box at the top left and press Enter. An address zooms the map to it and circles it in white. Addresses are looked up with OpenStreetMap's Nominatim, limited to the municipality, so the box searches only on Enter, as Nominatim's usage policy requires. A KAEK finds only candidate parcels and opens the parcel's popup.
+
 There are no accounts. Your visitor colour comes from a random id kept in your browser's `localStorage`. Anyone with the link can edit or delete any note. If someone else changes or deletes a note while you edit it, your save is rejected and the popup shows their version. Your text stays in the editor, so you can copy from theirs and save again to replace their version. A delete is rejected the same way if someone changed the note since your popup showed it.
 
 ## Data source
