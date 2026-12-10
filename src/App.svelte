@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as L from "leaflet";
-  import { mount, unmount, type ComponentProps } from "svelte";
+  import { mount, unmount, untrack, type ComponentProps } from "svelte";
   import NotePopup, { type Parcel } from "./NotePopup.svelte";
   import { mapKey, notesState, refresh } from "./notes.svelte";
   import { colourOf } from "./visitor";
@@ -101,7 +101,7 @@
     });
 
     map.on("click", (event) => openPopup(event.latlng, { latlng: event.latlng }));
-    refresh();
+    untrack(refresh);
     const timer = setInterval(refresh, 10_000);
     return () => {
       clearInterval(timer);
@@ -113,7 +113,12 @@
 {#if mapKey}
   <div class="map" {@attach createMap}></div>
   {#if notesState.error}
-    <p class="error">{notesState.error}</p>
+    <p class="error">
+      {notesState.error}
+      {#if notesState.outdated}
+        <button onclick={() => location.reload()}>Reload</button>
+      {/if}
+    </p>
   {/if}
 {:else}
   <p class="no-key">This map opens only from the shared link that ends in <code>#k=…</code>.</p>

@@ -1,10 +1,12 @@
-import type { Note, NoteInput } from "./note";
+import { API_VERSION, type Note, type NoteInput } from "./note";
 
 export type { Note };
 
 export const mapKey = readKey();
 
-export const notesState = $state({ notes: [] as Note[], error: "" });
+export const notesState = $state({ notes: [] as Note[], error: "", unsaved: false, outdated: false });
+
+const OUTDATED = "The map was updated. Copy your text, then reload the page.";
 
 const known = new Map<string, Note>();
 let cursor = 0;
@@ -21,11 +23,18 @@ function readKey(): string | null {
   return localStorage.getItem("mapKey");
 }
 
+/** Sends a notes request; after a 426 it reloads the page, or, with unsaved text, stops sending requests. */
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  if (notesState.outdated) throw new Error(OUTDATED);
   const response = await fetch(`/api/notes${path}`, {
     ...init,
-    headers: { "X-Map-Key": mapKey ?? "" },
+    headers: { "X-Map-Key": mapKey ?? "", "X-Api-Version": String(API_VERSION) },
   });
+  if (response.status === 426) {
+    notesState.outdated = true;
+    if (!notesState.unsaved) location.reload();
+    throw new Error(OUTDATED);
+  }
   if (response.status === 401) throw new Error("The key in your link is not valid.");
   if (response.status === 409) throw new Conflict(await response.json());
   if (!response.ok) throw new Error(`The server answered ${response.status}.`);

@@ -11,3 +11,5 @@ export interface Note {
 }
 
 export type NoteInput = Pick<Note, "id" | "kaek" | "lat" | "lng" | "text" | "visitor"> & { seq?: number };
+
+export const API_VERSION = 1;

@@ -117,4 +117,6 @@ The app runs on Cloudflare Workers, with static assets and a D1 database. You ne
 
 When you deploy an update that adds a migration, apply it to the remote database (step 4) before you deploy the Worker (step 6).
 
+When a deploy changes the requests or responses of the notes API, bump `API_VERSION` in `src/note.ts`. Open tabs then reload to get the new page.
+
 The candidate parcels are public data and are served without the key. Only `/api/notes` checks it.

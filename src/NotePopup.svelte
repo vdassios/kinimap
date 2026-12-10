@@ -51,6 +51,11 @@
     if (markerId && shown.length === 0) onclose();
   });
 
+  $effect(() => {
+    notesState.unsaved = draft.trim() !== "" || (editing !== null && editText !== editing.text);
+    return () => (notesState.unsaved = false);
+  });
+
   async function add() {
     if (!place || !draft.trim()) return;
     const { ok } = await saveNote({ id: crypto.randomUUID(), ...place, text: draft.trim(), visitor: visitorId });

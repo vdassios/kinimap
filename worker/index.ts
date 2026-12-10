@@ -1,4 +1,4 @@
-import type { Note, NoteInput } from "../src/note";
+import { API_VERSION, type Note, type NoteInput } from "../src/note";
 
 export interface Env {
   DB: D1Database;
@@ -98,6 +98,9 @@ export default {
   fetch(request, env) {
     if (request.headers.get("X-Map-Key") !== env.MAP_KEY) {
       return new Response("Unauthorized", { status: 401 });
+    }
+    if (request.headers.get("X-Api-Version") !== String(API_VERSION)) {
+      return new Response("Reload the page", { status: 426 });
     }
     return route(request, env.DB);
   },
