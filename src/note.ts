@@ -6,4 +6,8 @@ export interface Note {
   text: string;
   visitor: string;
   updated_at: number;
+  seq: number;
+  deleted_at: number | null;
 }
+
+export type NoteInput = Pick<Note, "id" | "kaek" | "lat" | "lng" | "text" | "visitor">;

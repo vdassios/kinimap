@@ -115,4 +115,6 @@ The app runs on Cloudflare Workers, with static assets and a D1 database. You ne
 
 7. Share the link `https://<worker>.workers.dev/#k=<key>`, with the Worker URL that the deploy printed and your key. The page keeps the key in `localStorage` after the first visit.
 
+When you deploy an update that adds a migration, apply it to the remote database (step 4) before you deploy the Worker (step 6).
+
 The candidate parcels are public data and are served without the key. Only `/api/notes` checks it.
