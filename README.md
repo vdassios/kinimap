@@ -35,7 +35,7 @@ The last extraction counted:
 
 The fetched count matched the service's own `returnCountOnly` total for the same area.
 
-Some parcels have no use at all: 9,464 fetched parcels have an empty `DESCR`. The one checked by hand also shows a blank main use and no registered properties on the Ktimatologio map. 18 candidates touch at least one such parcel. That neighbour counts towards the popup's neighbour count but is missing from its list of neighbour uses, so it could be residential in reality. Check those candidates by hand.
+Some parcels have no use at all: 714 parcels inside the municipality have an empty `DESCR`. The one checked by hand also shows a blank main use and no registered properties on the Ktimatologio map. 18 candidates touch at least one such parcel. That neighbour counts towards the popup's neighbour count but is missing from its list of neighbour uses, so it could be residential in reality. Check those candidates by hand.
 
 To refresh the data, run the extraction:
 
