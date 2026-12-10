@@ -44,6 +44,13 @@ describe("filterCandidates", () => {
     expect(candidate.properties).toMatchObject({ kaek: "shop", neighbour_count: 1, neighbour_uses: ["Τράπεζα – Γραφείο – Επιχείρηση"] });
   });
 
+  it("counts neighbours that have no use", () => {
+    const shop = parcel("shop", "Εμπόριο", 200, 0, 0);
+    const blank = parcel("blank", null, 200, 15, 0);
+    const [candidate] = filterCandidates([shop, blank], area).candidates;
+    expect(candidate.properties).toMatchObject({ neighbour_count: 1, neighbour_uses: [], no_use_neighbour_count: 1 });
+  });
+
   it("drops a commercial parcel under 120 m²", () => {
     expect(kaeks([parcel("small", "Εμπόριο", 119.9, 0, 0)])).toEqual([]);
   });
