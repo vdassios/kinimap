@@ -1,0 +1,210 @@
+:root {
+  --surface: #fcfcfa;
+  --surface-subtle: #f3f2ee;
+  --border: #dfddd6;
+  --border-strong: #8a9099;
+  --text: #14171a;
+  --text-muted: #5a6470;
+  --accent: #2563eb;
+  --danger: #b91c1c;
+  --danger-subtle: #fdf0ef;
+  --radius-card: 8px;
+  --radius-control: 6px;
+  --shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+  --font-ui: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-ui);
+  color: var(--text);
+  background: var(--surface-subtle);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface-subtle);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.btn-primary {
+  border-color: var(--text);
+  background: var(--text);
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #2b3036;
+}
+
+.btn-danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+.btn-quiet {
+  min-height: 28px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.btn-quiet:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.field {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: #ffffff;
+  font-size: 13px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.field:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.leaflet-container {
+  background: var(--surface-subtle);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+
+.leaflet-container a {
+  color: var(--accent);
+}
+
+.leaflet-popup-content-wrapper {
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.leaflet-popup-content {
+  max-width: calc(100vw - 34px);
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.leaflet-popup-content p {
+  margin: 0;
+}
+
+.leaflet-popup-tip {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.leaflet-container a.leaflet-popup-close-button {
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+  font: 400 20px/28px var(--font-ui);
+}
+
+.leaflet-container a.leaflet-popup-close-button:hover {
+  background: var(--surface-subtle);
+  color: var(--text);
+}
+
+.leaflet-control-attribution.leaflet-control {
+  max-width: calc(100vw - 240px);
+  margin: 0 8px 8px 0;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: rgba(252, 252, 250, 0.9);
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.leaflet-control-attribution a {
+  color: var(--text-muted);
+}
+
+@media (max-width: 639px) {
+  .leaflet-control-attribution.leaflet-control {
+    max-width: calc(100vw - 16px);
+  }
+}
