@@ -69,24 +69,47 @@
   }
 </script>
 
+{#snippet row(label: string, value: string | number)}
+  <tr><th>{label}</th><td>{value}</td></tr>
+{/snippet}
+
+{#snippet details(parcel: Parcel)}
+  <table>
+    <tbody>
+      {@render row("ΚΑΕΚ", parcel.kaek)}
+      {@render row("ΚΥΡΙΑ ΧΡΗΣΗ", `${parcel.use} (${parcel.use_code})`)}
+      {@render row("Ποσοστό", `${parcel.percentage}%`)}
+      {@render row("ΕΚΤΑΣΗ m²", parcel.area_m2)}
+      {@render row("Περίμετρος m", parcel.perimeter_m)}
+      {@render row("Κάθετες ιδιοκτησίες", parcel.prop_vert)}
+      {@render row("Οριζόντιες ιδιοκτησίες", parcel.prop_hor)}
+      {@render row(`Γειτονικές χρήσεις (${parcel.neighbour_count})`, parcel.neighbour_uses.join(", "))}
+    </tbody>
+  </table>
+  <a href={parcel.link} target="_blank" rel="noopener noreferrer">Άνοιγμα στο Κτηματολόγιο</a>
+{/snippet}
+
+{#snippet noteView(note: Note)}
+  <p>{note.text}</p>
+  <small>{new Date(note.updated_at).toLocaleString()}</small>
+  <button onclick={() => startEdit(note)}>Edit</button>
+  <button onclick={() => remove(note)}>Delete</button>
+{/snippet}
+
+{#snippet noteEditor(note: Note)}
+  <textarea bind:value={editText} rows="3"></textarea>
+  <button onclick={() => saveEdit(note)}>Save</button>
+  <button onclick={() => (editingId = null)}>Cancel</button>
+{/snippet}
+
+{#snippet composer()}
+  <textarea bind:value={draft} rows="3" placeholder={parcel ? "Add a note" : "Add note here"}></textarea>
+  <button onclick={add} disabled={!draft.trim()}>Add note</button>
+{/snippet}
+
 <div class="popup">
   {#if parcel}
-    <table>
-      <tbody>
-        <tr><th>ΚΑΕΚ</th><td>{parcel.kaek}</td></tr>
-        <tr><th>ΚΥΡΙΑ ΧΡΗΣΗ</th><td>{parcel.use} ({parcel.use_code})</td></tr>
-        <tr><th>Ποσοστό</th><td>{parcel.percentage}%</td></tr>
-        <tr><th>ΕΚΤΑΣΗ m²</th><td>{parcel.area_m2}</td></tr>
-        <tr><th>Περίμετρος m</th><td>{parcel.perimeter_m}</td></tr>
-        <tr><th>Κάθετες ιδιοκτησίες</th><td>{parcel.prop_vert}</td></tr>
-        <tr><th>Οριζόντιες ιδιοκτησίες</th><td>{parcel.prop_hor}</td></tr>
-        <tr>
-          <th>Γειτονικές χρήσεις ({parcel.neighbour_count})</th>
-          <td>{parcel.neighbour_uses.join(", ")}</td>
-        </tr>
-      </tbody>
-    </table>
-    <a href={parcel.link} target="_blank" rel="noopener noreferrer">Άνοιγμα στο Κτηματολόγιο</a>
+    {@render details(parcel)}
   {/if}
 
   {#if notes.length}
@@ -95,14 +118,9 @@
         <li>
           <span class="dot" style:background={colourOf(note.visitor)}></span>
           {#if editingId === note.id}
-            <textarea bind:value={editText} rows="3"></textarea>
-            <button onclick={() => saveEdit(note)}>Save</button>
-            <button onclick={() => (editingId = null)}>Cancel</button>
+            {@render noteEditor(note)}
           {:else}
-            <p>{note.text}</p>
-            <small>{new Date(note.updated_at).toLocaleString()}</small>
-            <button onclick={() => startEdit(note)}>Edit</button>
-            <button onclick={() => remove(note)}>Delete</button>
+            {@render noteView(note)}
           {/if}
         </li>
       {/each}
@@ -110,8 +128,7 @@
   {/if}
 
   {#if place}
-    <textarea bind:value={draft} rows="3" placeholder={parcel ? "Add a note" : "Add note here"}></textarea>
-    <button onclick={add} disabled={!draft.trim()}>Add note</button>
+    {@render composer()}
   {/if}
 </div>
 
