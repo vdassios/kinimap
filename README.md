@@ -2,8 +2,117 @@
 
 ## Purpose
 
+A shared satellite map for a group searching the Municipality of Athens for one property. It opens with every candidate parcel outlined in yellow. Anyone with the link can add notes to a parcel or drop a note anywhere on the map. Each visitor gets their own colour, so you can see who wrote what. A tagged parcel is filled with the colour of its latest note's author.
+
+There are no accounts. Your visitor colour comes from a random id kept in your browser's `localStorage`. Anyone with the link can edit or delete any note.
+
 ## Data source
+
+Parcels come from the Hellenic Cadastre (Ktimatologio) public parcel layer, which needs no token:
+
+```
+https://services-eu1.arcgis.com/40tFGWzosjaLJpmn/arcgis/rest/services/GEOTEMAXIA_LEITOURGOUN_ON_gdb/FeatureServer/0
+```
+
+The data covers land parcels (γεωτεμάχια), not building footprints. The search area in `public/search-area.geojson` is the Municipality of Athens boundary from OpenStreetMap (relation `R1370736`).
+
+A parcel is a candidate when all of these hold:
+
+- It lies inside the municipality.
+- Its main use (`DESCR`) is "Εμπόριο" (code `3100`).
+- Its legal area (`AREA`) is at least 120 m². `Shape__Area` is in Web Mercator and about 1.6 times too large, so it is not used.
+- No touching parcel has a `DESCR` that contains "Κατοικία". The residential codes are `4000` ("Κατοικία >= 80%") and `4001` ("Κατοικία < 80%").
+
+Parcels touch when they intersect after a 0.5 m buffer, which absorbs small gaps between digitised edges. Roads are digitised as parcels ("Οδικό δίκτυο"), so parcels on opposite sides of a street do not touch.
+
+The last extraction counted:
+
+| Step | Parcels |
+|------|---------|
+| Fetched, in the municipality grown by 50 m | 69,055 |
+| Commercial, at least 120 m², inside the municipality | 1,709 |
+| Candidates without a residential neighbour | 388 |
+
+The fetched count matched the service's own `returnCountOnly` total for the same area.
+
+Some parcels have no use at all: 9,464 fetched parcels have an empty `DESCR`. The one checked by hand also shows a blank main use and no registered properties on the Ktimatologio map. 18 candidates touch at least one such parcel. That neighbour counts towards the popup's neighbour count but is missing from its list of neighbour uses, so it could be residential in reality. Check those candidates by hand.
+
+To refresh the data, run the extraction:
+
+```
+pnpm extract
+```
+
+It writes `public/candidates.geojson` and prints the use codes and the counts above. The service has a shared rate limit, so the script sends one request every 2 seconds and waits 60 seconds after an error. A full run takes an hour or more. Each finished grid cell is cached in `data/raw/`, so a rerun resumes where it stopped and, once all cells are cached, sends only two small queries. To fetch fresh data, delete `data/raw/` first.
 
 ## Develop
 
+You need Node and pnpm.
+
+1. Install the dependencies:
+
+   ```
+   pnpm install
+   ```
+
+2. Create `.dev.vars` with the local map key:
+
+   ```
+   echo "MAP_KEY=dev" > .dev.vars
+   ```
+
+3. Build the frontend, create the local database, and start the Worker:
+
+   ```
+   pnpm build && pnpm wrangler d1 migrations apply DB --local && pnpm wrangler dev
+   ```
+
+4. Open `http://localhost:8787/#k=dev`.
+
+`pnpm dev` serves only the frontend, without the `/api/notes` routes, so notes don't load there. To reset local notes, delete `.wrangler/state` and apply the migrations again.
+
+To check your changes, run the tests, the type checks, and the build:
+
+```
+pnpm test && pnpm typecheck && pnpm build
+```
+
 ## Deploy
+
+The app runs on Cloudflare Workers, with static assets and a D1 database. You need a Cloudflare account.
+
+1. Log in to Cloudflare:
+
+   ```
+   pnpm wrangler login
+   ```
+
+2. Create the database:
+
+   ```
+   pnpm wrangler d1 create athens-map
+   ```
+
+3. Copy the `database_id` it prints into `d1_databases` in `wrangler.jsonc`.
+
+4. Create the notes table in the remote database:
+
+   ```
+   pnpm wrangler d1 migrations apply DB --remote
+   ```
+
+5. Set the map key. Choose a long random string, because anyone who has it can read and change every note:
+
+   ```
+   pnpm wrangler secret put MAP_KEY
+   ```
+
+6. Build and deploy:
+
+   ```
+   pnpm build && pnpm wrangler deploy
+   ```
+
+7. Share the link `https://<worker>.workers.dev/#k=<key>`, with the Worker URL that the deploy printed and your key. The page keeps the key in `localStorage` after the first visit.
+
+The candidate parcels are public data and are served without the key. Only `/api/notes` checks it.
