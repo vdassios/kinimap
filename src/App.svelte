@@ -17,7 +17,7 @@
     notesState,
     OUTDATED,
     parcelActivity,
-    refresh,
+    startSync,
     verdictOf,
     type Verdict,
   } from "./notes.svelte";
@@ -54,6 +54,10 @@
   let creating = $state(false);
   let createError = $state("");
   let findPlace: ((query: string) => Promise<string>) | undefined;
+
+  $effect(() => {
+    if (notesState.mapId) return untrack(startSync);
+  });
 
   function nameDone() {
     markNameAsked();
@@ -303,10 +307,7 @@
     };
 
     leaflet.on("click", (event) => openPopup(event.latlng, { latlng: event.latlng }));
-    untrack(refresh);
-    const timer = setInterval(refresh, 10_000);
     return () => {
-      clearInterval(timer);
       leaflet.remove();
       map = undefined;
     };

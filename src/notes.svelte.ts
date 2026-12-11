@@ -6,11 +6,12 @@ import {
   type Note,
   type NoteInput,
   type ParcelVerdict,
+  type SyncResponse,
   type Verdict,
   type Visitor,
 } from "../shared/protocol";
 import { storageGet, storageSet } from "./storage";
-import { visitorId } from "./visitor";
+import { savedVisitorName, visitorId } from "./visitor";
 
 export type { Note, Verdict };
 
@@ -44,11 +45,13 @@ export const changedSinceLastVisit = (change: Parameters<typeof isRecent>[0]) =>
 
 const known = new Map<string, Note>();
 let cursor = 0;
+let synced = false;
 let verdictSaves = 0;
 
 function initMap(mapId: string | null): void {
   known.clear();
   cursor = 0;
+  synced = false;
   lastVisit = Number(storageGet(lastVisitKey(mapId))) || Date.now();
   Object.assign(notesState, {
     mapId,
@@ -165,24 +168,56 @@ function applyNames(rows: Visitor[]): void {
   for (const { id, name } of rows) notesState.names[id] = name;
 }
 
-/** Fetches what changed on the map; a failure shows in `syncError` until the next sync succeeds. */
-export async function refresh(): Promise<void> {
+const SYNC_INTERVAL = 10_000;
+const SYNC_MAX_INTERVAL = 60_000;
+
+/** Fetches what changed on the map and returns whether it worked; a failure shows in `syncError` until a sync succeeds. */
+async function sync(): Promise<boolean> {
+  const mapId = notesState.mapId;
+  const savesBefore = verdictSaves;
   try {
-    const savesBefore = verdictSaves;
-    const [changes, verdicts, visitors] = await Promise.all([
-      call<Note[]>(`/notes?since=${cursor}`),
-      call<ParcelVerdict[]>("/verdicts"),
-      call<Visitor[]>("/visitors"),
-    ]);
-    apply(changes);
-    cursor = changes.at(-1)?.seq ?? cursor;
+    const { notes, verdicts, visitors } = await call<SyncResponse>(`/sync?since=${cursor}`);
+    const first = !synced;
+    apply(notes);
+    cursor = notes.at(-1)?.seq ?? cursor;
     if (verdictSaves === savesBefore) applyVerdicts(verdicts);
     applyNames(visitors);
-    storageSet(lastVisitKey(notesState.mapId), String(Date.now()));
+    storageSet(lastVisitKey(mapId), String(Date.now()));
     notesState.syncError = "";
+    synced = true;
+    const name = savedVisitorName();
+    if (first && name && notesState.names[visitorId] !== name) void saveName(name);
+    return true;
   } catch (error) {
-    notesState.syncError = messageOf(error);
+    if (notesState.mapId === mapId) notesState.syncError = messageOf(error);
+    return false;
   }
+}
+
+/** Syncs now and then every 10 seconds, pausing while the tab is hidden and backing off after failures; returns a function that stops it. */
+export function startSync(): () => void {
+  let stopped = false;
+  let running = false;
+  let failures = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const done = () => stopped || notesState.outdated || notesState.missing || !notesState.mapId;
+
+  async function run() {
+    clearTimeout(timer);
+    if (running || done() || document.hidden) return;
+    running = true;
+    failures = (await sync()) ? 0 : failures + 1;
+    running = false;
+    if (!done() && !document.hidden) timer = setTimeout(run, Math.min(SYNC_INTERVAL * 2 ** failures, SYNC_MAX_INTERVAL));
+  }
+
+  document.addEventListener("visibilitychange", run);
+  void run();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", run);
+  };
 }
 
 function noteBody(note: NoteInput, photos: Blob[]): BodyInit {
