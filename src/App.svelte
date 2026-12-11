@@ -1,8 +1,12 @@
 <script lang="ts">
   import * as L from "leaflet";
   import { mount, unmount, untrack, type ComponentProps } from "svelte";
+  import { geocode } from "./geocode";
+  import Icon from "./Icon.svelte";
+  import Legend from "./Legend.svelte";
   import NotePopup, { type Parcel } from "./NotePopup.svelte";
-  import { mapKey, notesState, refresh, verdictOf, type Verdict } from "./notes.svelte";
+  import { mapKey, notesState, refresh, verdictOf } from "./notes.svelte";
+  import Search from "./Search.svelte";
   import {
     BASEMAPS,
     MAYBE_DOTS_BACKGROUND,
@@ -15,14 +19,7 @@
     verdictStyle,
     type Basemap,
   } from "./theme";
-  import { colourOf, visitorId } from "./visitor";
-
-  const LEGEND: { verdict: Verdict | null; label: string }[] = [
-    { verdict: null, label: "Unreviewed" },
-    { verdict: "yes", label: "Yes" },
-    { verdict: "maybe", label: "Maybe" },
-    { verdict: "no", label: "No" },
-  ];
+  import { colourOf } from "./visitor";
 
   let map: L.Map | undefined;
   let basemap = $state<Basemap>("map");
@@ -30,49 +27,7 @@
   let selectedKaek = $state<string | null>(null);
   let foundAt = $state.raw<L.LatLng | null>(null);
   let legendOpen = $state(matchMedia("(min-width: 640px)").matches);
-  let query = $state("");
-  let searching = $state(false);
-  let searchMessage = $state("");
   let findPlace: ((query: string) => Promise<string>) | undefined;
-
-  const counts = $derived.by(() => {
-    const counts: Record<Verdict | "unreviewed", number> = { unreviewed: 0, yes: 0, maybe: 0, no: 0 };
-    for (const parcel of parcels) counts[verdictOf(parcel) ?? "unreviewed"] += 1;
-    return counts;
-  });
-  const pinnedNotes = $derived(notesState.notes.filter((note) => note.lat !== null).length);
-
-  async function search(event: SubmitEvent) {
-    event.preventDefault();
-    if (!query.trim() || !findPlace) return;
-    searching = true;
-    searchMessage = "";
-    searchMessage = await findPlace(query.trim()).catch(() => "Search failed. Try again.");
-    searching = false;
-  }
-
-  function clearSearch() {
-    query = "";
-    searchMessage = "";
-    foundAt = null;
-  }
-
-  async function geocode(query: string, area: L.LatLngBounds) {
-    const params = new URLSearchParams({
-      q: query,
-      format: "jsonv2",
-      limit: "1",
-      viewbox: area.toBBoxString(),
-      bounded: "1",
-      "accept-language": "el",
-    });
-    const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`);
-    if (!response.ok) throw new Error(`Nominatim answered ${response.status}`);
-    const [place]: { boundingbox: [string, string, string, string] }[] = await response.json();
-    if (!place) return undefined;
-    const [south, north, west, east] = place.boundingbox.map(Number);
-    return L.latLngBounds([south, west], [north, east]);
-  }
 
   function parcelStyle(feature?: GeoJSON.Feature<GeoJSON.Geometry, Parcel>, hovered = false): L.PathOptions {
     const style = verdictStyle(feature ? verdictOf(feature.properties) : null, basemap);
@@ -89,15 +44,6 @@
   function createMap(node: HTMLDivElement) {
     const leaflet = L.map(node, { zoomControl: false }).setView([37.9838, 23.7275], 14);
     map = leaflet;
-
-    const tiles = Object.fromEntries(
-      BASEMAPS.map((name) => [name, L.layerGroup(TILES[name].map(({ url, options }) => L.tileLayer(url, options)))]),
-    ) as Record<Basemap, L.LayerGroup>;
-    $effect(() => {
-      const layer = tiles[basemap].addTo(leaflet);
-      leaflet.getPane("tilePane")!.style.filter = TILE_FILTERS[basemap];
-      return () => layer.remove();
-    });
 
     let popup: ReturnType<typeof mount> | undefined;
     let resizeObserver: ResizeObserver | undefined;
@@ -141,9 +87,14 @@
       interactive: false,
       style: () => ({ color: OVERLAY[basemap].area, weight: 2, dashArray: "6 5", opacity: 0.75, fill: false }),
     }).addTo(leaflet);
+    const tiles = Object.fromEntries(
+      BASEMAPS.map((name) => [name, L.layerGroup(TILES[name].map(({ url, options }) => L.tileLayer(url, options)))]),
+    ) as Record<Basemap, L.LayerGroup>;
     $effect(() => {
-      const color = OVERLAY[basemap].area;
-      searchAreaLayer.setStyle({ color });
+      const layer = tiles[basemap].addTo(leaflet);
+      leaflet.getPane("tilePane")!.style.filter = TILE_FILTERS[basemap];
+      searchAreaLayer.resetStyle();
+      return () => layer.remove();
     });
     const searchArea = fetch("/search-area.geojson")
       .then((response) => response.json())
@@ -154,7 +105,7 @@
       });
 
     const candidates = L.geoJSON<Parcel>(undefined, {
-      style: (feature) => parcelStyle(feature),
+      style: parcelStyle,
       onEachFeature: (feature, layer) => {
         const path = layer as L.Path;
         path.on("click", (event) => {
@@ -174,7 +125,7 @@
         parcels = data.features.map((feature) => feature.properties);
       });
     $effect(() => {
-      if (parcels.length) candidates.setStyle((feature) => parcelStyle(feature));
+      if (parcels.length) candidates.setStyle(parcelStyle);
     });
 
     const markers = L.layerGroup().addTo(leaflet);
@@ -182,8 +133,7 @@
       markers.clearLayers();
       for (const note of notesState.notes) {
         if (note.lat === null || note.lng === null) continue;
-        const latlng = L.latLng(note.lat, note.lng);
-        const marker = L.circleMarker(latlng, {
+        const marker = L.circleMarker([note.lat, note.lng], {
           pane: "markerPane",
           radius: 7,
           color: "#ffffff",
@@ -195,7 +145,7 @@
         marker
           .on("mouseover", () => marker.setRadius(9))
           .on("mouseout", () => marker.setRadius(7))
-          .on("click", () => openPopup(latlng, { markerId: note.id }))
+          .on("click", () => openPopup(marker.getLatLng(), { markerId: note.id }))
           .addTo(markers);
       }
     });
@@ -240,38 +190,6 @@
   }
 </script>
 
-{#snippet icon(path: string, size = 16)}
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"><path d={path} /></svg
-  >
-{/snippet}
-
-{#snippet swatch(verdict: Verdict | null)}
-  {@const style = verdictStyle(verdict, basemap)}
-  <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
-    <rect
-      x="1"
-      y="1"
-      width="20"
-      height="12"
-      rx="2"
-      stroke={style.color}
-      stroke-width="2"
-      stroke-dasharray={style.dashArray}
-      fill={style.fillColor}
-      fill-opacity={style.fillOpacity}
-    />
-  </svg>
-{/snippet}
-
 {#if mapKey}
   <svg class="patterns" aria-hidden="true">
     <pattern id="maybe-dots" width="8" height="8" patternUnits="userSpaceOnUse">
@@ -288,23 +206,12 @@
   </svg>
   <div class="map" {@attach createMap}></div>
 
-  <form class="search" role="search" onsubmit={search}>
-    <div class="search-bar card">
-      <span class="search-icon">{@render icon("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm9 3-4.35-4.35")}</span>
-      <input type="search" bind:value={query} placeholder="Address or KAEK" aria-label="Address or KAEK" enterkeyhint="search" />
-      {#if searching}
-        <span class="spinner" role="status" aria-label="Searching"></span>
-      {:else if query}
-        <button type="button" class="clear" aria-label="Clear search" onclick={clearSearch}>{@render icon("M18 6 6 18M6 6l12 12", 14)}</button>
-      {/if}
-    </div>
-    {#if searchMessage}<p class="search-message card" role="status">{searchMessage}</p>{/if}
-  </form>
+  <Search find={(query) => findPlace!(query)} onclear={() => (foundAt = null)} />
 
   <div class="controls">
     <div class="zoom card">
-      <button type="button" aria-label="Zoom in" onclick={() => map?.zoomIn()}>{@render icon("M12 5v14M5 12h14")}</button>
-      <button type="button" aria-label="Zoom out" onclick={() => map?.zoomOut()}>{@render icon("M5 12h14")}</button>
+      <button type="button" aria-label="Zoom in" onclick={() => map?.zoomIn()}><Icon path="M12 5v14M5 12h14" /></button>
+      <button type="button" aria-label="Zoom out" onclick={() => map?.zoomOut()}><Icon path="M5 12h14" /></button>
     </div>
     <div class="basemaps card" role="group" aria-label="Basemap">
       {#each BASEMAPS as name (name)}
@@ -315,30 +222,7 @@
     </div>
   </div>
 
-  <section class="legend card" class:open={legendOpen} aria-label="Legend">
-    <button type="button" class="legend-toggle" aria-expanded={legendOpen} onclick={() => (legendOpen = !legendOpen)}>
-      Legend
-      <span class="chevron" class:open={legendOpen}>{@render icon("m6 15 6-6 6 6", 14)}</span>
-    </button>
-    {#if legendOpen}
-      <ul>
-        {#each LEGEND as { verdict, label } (label)}
-          <li>
-            {@render swatch(verdict)}
-            <span>{label}</span>
-            <span class="count mono">{counts[verdict ?? "unreviewed"]}</span>
-          </li>
-        {/each}
-        <li>
-          <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
-            <circle cx="11" cy="7" r="5" fill={colourOf(visitorId)} stroke="#ffffff" stroke-width="2" />
-          </svg>
-          <span>Notes on the map</span>
-          <span class="count mono">{pinnedNotes}</span>
-        </li>
-      </ul>
-    {/if}
-  </section>
+  <Legend {parcels} {basemap} bind:open={legendOpen} />
 
   {#if notesState.error}
     <div class="error card" role="alert">
@@ -367,82 +251,6 @@
     width: 0;
     height: 0;
   }
-  .search {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    z-index: 1000;
-    width: min(340px, calc(100vw - 88px));
-  }
-  .search-bar {
-    display: flex;
-    align-items: center;
-    height: 42px;
-    padding: 0 6px 0 12px;
-  }
-  .search-bar:focus-within {
-    border-color: var(--accent);
-    box-shadow:
-      0 0 0 3px rgba(37, 99, 235, 0.2),
-      var(--shadow);
-  }
-  .search-icon {
-    display: flex;
-    color: var(--text-muted);
-  }
-  .search input {
-    flex: 1;
-    min-width: 0;
-    height: 100%;
-    padding: 0 8px;
-    border: 0;
-    background: transparent;
-    font-size: 14px;
-    outline: none;
-  }
-  .search input::placeholder {
-    color: var(--text-muted);
-  }
-  .search input::-webkit-search-cancel-button {
-    appearance: none;
-  }
-  .clear {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    border: 0;
-    border-radius: var(--radius-control);
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-  }
-  .clear:hover {
-    background: var(--surface-subtle);
-    color: var(--text);
-  }
-  .spinner {
-    width: 16px;
-    height: 16px;
-    margin: 0 7px;
-    border: 2px solid var(--border);
-    border-top-color: var(--text);
-    border-radius: 50%;
-    animation: spin 0.7s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  .search-message {
-    display: inline-block;
-    margin: 6px 0 0;
-    padding: 5px 10px;
-    border-radius: 999px;
-    font-size: 12.5px;
-  }
   .controls {
     position: absolute;
     top: 12px;
@@ -452,6 +260,11 @@
     flex-direction: column;
     align-items: flex-end;
     gap: 8px;
+  }
+  .controls button {
+    border: 0;
+    background: transparent;
+    cursor: pointer;
   }
   .zoom {
     display: flex;
@@ -464,9 +277,6 @@
     justify-content: center;
     width: 40px;
     height: 40px;
-    border: 0;
-    background: transparent;
-    cursor: pointer;
   }
   .zoom button + button {
     border-top: 1px solid var(--border);
@@ -487,76 +297,14 @@
   .basemaps button {
     height: 30px;
     padding: 0 10px;
-    border: 0;
     border-radius: 5px;
-    background: transparent;
     color: var(--text-muted);
     font-size: 12.5px;
     font-weight: 600;
-    cursor: pointer;
   }
   .basemaps button[aria-pressed="true"] {
     background: var(--text);
     color: #ffffff;
-  }
-  .legend {
-    position: absolute;
-    bottom: 12px;
-    left: 12px;
-    z-index: 1000;
-    overflow: hidden;
-  }
-  .legend.open {
-    min-width: 200px;
-  }
-  .legend-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-    height: 36px;
-    padding: 0 10px 0 12px;
-    border: 0;
-    background: transparent;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    cursor: pointer;
-  }
-  .legend-toggle:focus-visible {
-    outline-offset: -2px;
-  }
-  .chevron {
-    display: flex;
-    transition: transform 0.15s;
-  }
-  .chevron.open {
-    transform: rotate(180deg);
-  }
-  .legend ul {
-    margin: 0;
-    padding: 4px 12px 10px;
-    border-top: 1px solid var(--border);
-    list-style: none;
-  }
-  .legend li {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 28px;
-    font-size: 13px;
-  }
-  .legend li svg {
-    flex: none;
-  }
-  .count {
-    margin-left: auto;
-    padding-left: 12px;
-    font-size: 12.5px;
-    color: var(--text-muted);
   }
   .error {
     position: absolute;
@@ -613,9 +361,6 @@
     font-size: 13px;
   }
   @media (max-width: 639px) {
-    .legend {
-      bottom: 56px;
-    }
     .error {
       top: auto;
       bottom: 104px;

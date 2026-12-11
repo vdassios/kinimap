@@ -24,6 +24,7 @@
 </script>
 
 <script lang="ts">
+  import Icon from "./Icon.svelte";
   import { deleteNote, notesState, saveNote, saveVerdict, verdictOf, type Note } from "./notes.svelte";
   import { VERDICT_BUTTON_COLOURS } from "./theme";
   import { colourOf, visitorId } from "./visitor";
@@ -116,20 +117,6 @@
   }
 </script>
 
-{#snippet icon(path: string, size = 14)}
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2.25"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"><path d={path} /></svg
-  >
-{/snippet}
-
 {#snippet details(parcel: Parcel)}
   <header>
     <span class="eyebrow">ΚΑΕΚ</span>
@@ -137,9 +124,9 @@
       <button type="button" class="kaek mono" onclick={() => copyKaek(parcel.kaek)} aria-label="Copy KAEK {parcel.kaek}">
         {parcel.kaek}
         {#if copied}
-          <span class="copied">{@render icon("M20 6 9 17l-5-5", 13)} Copied</span>
+          <span class="copied"><Icon path="M20 6 9 17l-5-5" size={13} stroke={2.25} /> Copied</span>
         {:else}
-          <span class="copy">{@render icon("M8 8h12v12H8zM16 8V4H4v12h4", 13)}</span>
+          <span class="copy"><Icon path="M8 8h12v12H8zM16 8V4H4v12h4" size={13} stroke={2.25} /></span>
         {/if}
       </button>
       <a class="pill" href={parcel.link} target="_blank" rel="noopener noreferrer" title="Άνοιγμα στο Κτηματολόγιο">
@@ -192,7 +179,7 @@
         aria-pressed={current === verdict}
         style:--colour={VERDICT_BUTTON_COLOURS[verdict]}
         onclick={() => saveVerdict(parcel.kaek, current === verdict ? null : verdict)}
-        >{@render icon(VERDICT_ICONS[verdict])}{verdict.toUpperCase()}</button
+        ><Icon path={VERDICT_ICONS[verdict]} size={14} stroke={2.25} />{verdict.toUpperCase()}</button
       >
     {/each}
   </div>
