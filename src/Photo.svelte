@@ -1,20 +1,13 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
 
-  let { blob, onremove }: { blob: Blob; onremove?: () => void } = $props();
-
-  const url = $derived(URL.createObjectURL(blob));
-
-  $effect(() => {
-    const shown = url;
-    return () => URL.revokeObjectURL(shown);
-  });
+  let { src, onopen, onremove }: { src: string; onopen: () => void; onremove?: () => void } = $props();
 </script>
 
 <span class="photo">
-  <a href={url} target="_blank" rel="noopener" title="Open the photo full size">
-    <img src={url} alt="Attached to the note" />
-  </a>
+  <button type="button" class="open" title="Open the photo full size" onclick={onopen}>
+    <img {src} alt="Attached to the note" />
+  </button>
   {#if onremove}
     <button type="button" class="remove" aria-label="Remove photo" onclick={onremove}>
       <Icon path="M18 6 6 18M6 6l12 12" size={12} stroke={2.5} />
@@ -27,8 +20,12 @@
     position: relative;
     flex-shrink: 0;
   }
-  a {
+  .open {
     display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
   }
   img {
     display: block;

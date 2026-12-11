@@ -29,7 +29,6 @@
   import Icon from "./Icon.svelte";
   import {
     deleteNote,
-    fetchPhoto,
     notesState,
     saveNote,
     saveVerdict,
@@ -39,6 +38,9 @@
   } from "./notes.svelte";
   import Photo from "./Photo.svelte";
   import { preparePhoto } from "./photo";
+  import { loadPhoto } from "./photoCache";
+  import PhotoLightbox from "./PhotoLightbox.svelte";
+  import SavedPhoto from "./SavedPhoto.svelte";
   import { copyText } from "./storage";
   import { VERDICT_BUTTON_COLOURS } from "./theme";
   import { colourOf, visitorId } from "./visitor";
@@ -65,6 +67,9 @@
 
   let draft = $state("");
   let pending = $state.raw<Blob[]>([]);
+  let pendingUrls = $state.raw<string[]>([]);
+  let viewing = $state.raw<(string | Promise<string>)[] | null>(null);
+  let viewingIndex = $state(0);
   let adding = $state(false);
   let editing = $state.raw<Note | null>(null);
   let editingSeq = $state(0);
@@ -84,9 +89,26 @@
   });
 
   $effect(() => {
+    const urls = pending.map((blob) => URL.createObjectURL(blob));
+    pendingUrls = urls;
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  });
+
+  $effect(() => {
     notesState.unsaved = draft.trim() !== "" || pending.length > 0 || (editing !== null && editText !== editing.text);
     return () => (notesState.unsaved = false);
   });
+
+  function view(photos: (string | Promise<string>)[], index: number) {
+    viewing = photos;
+    viewingIndex = index;
+  }
+
+  const viewNotePhotos = (note: Note, index: number) =>
+    view(
+      Array.from({ length: note.photos }, (_, each) => loadPhoto(note.id, each)),
+      index,
+    );
 
   async function copyKaek(kaek: string) {
     if (!(await copyText(kaek))) return;
@@ -315,13 +337,7 @@
 {#snippet notePhotos(note: Note)}
   <div class="photos">
     {#each { length: note.photos }, index}
-      {#await fetchPhoto(note.id, index)}
-        <span class="slot"></span>
-      {:then blob}
-        <Photo {blob} />
-      {:catch}
-        <span class="slot">Couldn't load</span>
-      {/await}
+      <SavedPhoto noteId={note.id} {index} onopen={() => viewNotePhotos(note, index)} />
     {/each}
   </div>
 {/snippet}
@@ -345,8 +361,8 @@
   <div class="composer">
     {#if pending.length}
       <div class="photos">
-        {#each pending as blob (blob)}
-          <Photo {blob} onremove={() => (pending = pending.filter((each) => each !== blob))} />
+        {#each pendingUrls as src, index (src)}
+          <Photo {src} onopen={() => view(pendingUrls, index)} onremove={() => (pending = pending.filter((_, each) => each !== index))} />
         {/each}
       </div>
     {/if}
@@ -398,6 +414,10 @@
 
   {#if error}
     <p class="notice" role="alert">{error}</p>
+  {/if}
+
+  {#if viewing}
+    <PhotoLightbox photos={viewing} bind:index={viewingIndex} onclose={() => (viewing = null)} />
   {/if}
 </div>
 
@@ -645,19 +665,6 @@
     margin-bottom: 8px;
     padding-bottom: 2px;
     overflow-x: auto;
-  }
-  .slot {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    width: 88px;
-    height: 88px;
-    border-radius: var(--radius-control);
-    background: var(--surface-subtle);
-    color: var(--text-muted);
-    font-size: 11px;
-    text-align: center;
   }
   .picker {
     position: relative;
