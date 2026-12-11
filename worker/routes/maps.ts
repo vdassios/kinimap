@@ -23,15 +23,17 @@ export async function createMap(db: D1Database): Promise<Response> {
   return json({ id, token } satisfies CreatedMap, 201);
 }
 
-/** Deletes a map, and through foreign keys its notes, verdicts, and visitors, when the token matches. */
+/** Deletes a map's photos and then the map, and through foreign keys its notes, verdicts, and visitors, when the token matches. */
 export async function deleteMap({ DB: db, PHOTOS: photos }: Env, mapId: string, request: Request): Promise<Response> {
   const token = parseToken(await parseJsonBody(request));
   if (!token) return text("Bad token", 400);
+  const tokenHash = await sha256(token);
+  const map = await db.prepare("SELECT id FROM maps WHERE id = ? AND token_hash = ?").bind(mapId, tokenHash).first();
+  if (!map) return text("Wrong token", 403);
+  await deleteMapPhotos(photos, mapId);
   const deleted = await db
     .prepare("DELETE FROM maps WHERE id = ? AND token_hash = ? RETURNING id")
-    .bind(mapId, await sha256(token))
+    .bind(mapId, tokenHash)
     .first<{ id: string }>();
-  if (!deleted) return text("Wrong token", 403);
-  await deleteMapPhotos(photos, mapId);
-  return json(deleted);
+  return deleted ? json(deleted) : text("Wrong token", 403);
 }

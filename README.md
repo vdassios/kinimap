@@ -126,6 +126,16 @@ To fix the formatting, run:
 pnpm format
 ```
 
+### How the API stays consistent
+
+Each map counts its note changes in `maps.next_seq`. Every note create, edit, and delete takes the next number and writes the note in one D1 batch, so the changes on a map get increasing `seq` values in commit order, and a client that asks for changes `since` a number never misses one.
+
+Photos live in R2 under `<map id>/<note id>/<index>`, so D1 and R2 can disagree when a request fails halfway. The Worker orders its writes so that a failure leaves at worst an unused photo, never a note without its photos:
+
+- To add a note with photos, the Worker first checks that the note id is new on the map, and answers 409 with the saved note if it isn't. Without this check, a client that retries after a lost response would overwrite the saved note's photos. The Worker then uploads the photos and inserts the note. If no note is saved because the map holds its photo limit, it deletes the uploaded photos and answers 507. If a concurrent request saved a note with the same id, it answers 409 and leaves R2 alone, because those photos belong to the saved note.
+- To delete a note, the Worker marks it deleted in D1 first, and only then deletes its photos. A delete with an outdated `seq` changes nothing, so it never removes the photos of a note that someone edited in the meantime. If the photo delete fails, the Worker logs the error and still answers with the deleted note, and the photos stay in R2 until the map is deleted.
+- To delete a map, the Worker checks the token, deletes the map's photos, and then deletes the map. If the photo delete fails, the map stays whole, and you can try again.
+
 ## Deploy
 
 The app runs on Cloudflare Workers, with static assets, a D1 database, and an R2 bucket for note photos. You need a Cloudflare account.

@@ -4,82 +4,104 @@ import { json, text } from "../http";
 import { deleteNotePhotos, getPhotoResponse, putNotePhotos } from "../photos";
 import { parseNoteRequest, parsePhotoIndex, parseSeq, parseSince } from "../validation";
 
-const nextSeq = (mapParam: string) => `(SELECT COALESCE(MAX(seq), 0) + 1 FROM notes WHERE map_id = ${mapParam})`;
+const NOTE_COLUMNS = "id, kaek, lat, lng, text, visitor, updated_at, seq, deleted_at, photos";
 
-async function photosOnMap(db: D1Database, mapId: string): Promise<number> {
-  const row = await db
-    .prepare("SELECT COALESCE(SUM(photos), 0) AS count FROM notes WHERE map_id = ? AND deleted_at IS NULL")
-    .bind(mapId)
-    .first<{ count: number }>();
-  return row?.count ?? 0;
+/** Selects notes changed after the `since` sequence number, oldest first; a first load skips deleted notes. */
+export const selectNotesSince = (db: D1Database, mapId: string, since: number) =>
+  db
+    .prepare(`SELECT ${NOTE_COLUMNS} FROM notes WHERE map_id = ?2 AND seq > ?1 AND (?1 > 0 OR deleted_at IS NULL) ORDER BY seq`)
+    .bind(since, mapId);
+
+const findNote = (db: D1Database, mapId: string, id: string) =>
+  db.prepare(`SELECT ${NOTE_COLUMNS} FROM notes WHERE map_id = ? AND id = ?`).bind(mapId, id).first<Note>();
+
+/** Takes the map's next seq and runs the note write that uses it in one transaction; returns the written row. */
+async function writeWithNextSeq(db: D1Database, mapId: string, write: D1PreparedStatement): Promise<Note | undefined> {
+  const [, written] = await db.batch<Note>([db.prepare("UPDATE maps SET next_seq = next_seq + 1 WHERE id = ?").bind(mapId), write]);
+  return written.results[0];
 }
 
-/** Returns notes changed after the `since` sequence number, oldest first; a first load skips deleted notes. */
-export async function listNotes(db: D1Database, mapId: string, sinceParam: string | null): Promise<Response> {
-  const since = parseSince(sinceParam);
-  if (since === null) return text("Bad since", 400);
-  const { results } = await db
-    .prepare("SELECT * FROM notes WHERE map_id = ?2 AND seq > ?1 AND (?1 > 0 OR deleted_at IS NULL) ORDER BY seq")
-    .bind(since, mapId)
-    .all<Note>();
-  return json(results);
-}
-
-function insertNote(db: D1Database, mapId: string, note: NoteInput, photos: number, now: number): D1PreparedStatement {
-  return db
-    .prepare(
-      `INSERT INTO notes (id, map_id, kaek, lat, lng, text, visitor, updated_at, photos, seq)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ${nextSeq("?2")}) ON CONFLICT DO NOTHING RETURNING *`,
-    )
-    .bind(note.id, mapId, note.kaek, note.lat, note.lng, note.text, note.visitor, now, photos);
-}
-
-function editNote(db: D1Database, mapId: string, note: NoteInput, now: number): D1PreparedStatement {
-  return db
-    .prepare(
-      `UPDATE notes SET text = ?1, visitor = ?2, updated_at = ?3, seq = ${nextSeq("?5")}
-       WHERE id = ?4 AND map_id = ?5 AND seq = ?6 AND deleted_at IS NULL AND (photos > 0 OR ?7 <> '') RETURNING *`,
-    )
-    .bind(note.text, note.visitor, now, note.id, mapId, note.seq, note.text);
-}
-
-/** Answers with the changed row; if nothing changed, with 409 and the current row, or 404 when there is none. */
-async function answer(db: D1Database, mapId: string, id: string, changed: Note | null): Promise<Response> {
-  if (changed) return json(changed);
-  const current = await db.prepare("SELECT * FROM notes WHERE id = ? AND map_id = ?").bind(id, mapId).first<Note>();
+async function conflict(db: D1Database, mapId: string, id: string): Promise<Response> {
+  const current = await findNote(db, mapId, id);
   return current ? json(current, 409) : text("Not found", 404);
 }
 
-/** Adds a note with optional photos while the map has room for them, or edits its text only if it still has the edit's base `seq`. */
-export async function saveNote({ DB: db, PHOTOS: photos }: Env, mapId: string, id: string, request: Request): Promise<Response> {
-  const body = await parseNoteRequest(request, id);
-  if (!body) return text("Bad note", 400);
-  const { note } = body;
-  const count = body.photos.length;
-  if (count && (await photosOnMap(db, mapId)) + count > PHOTOS_PER_MAP) {
-    return text("Photo limit reached", 507);
-  }
-  const now = Date.now();
-  const save = note.seq === undefined ? insertNote(db, mapId, note, count, now) : editNote(db, mapId, note, now);
-  const saved = await save.first<Note>();
-  if (saved && count) await putNotePhotos(photos, mapId, id, body.photos);
-  return answer(db, mapId, id, saved);
+export async function listNotes(db: D1Database, mapId: string, sinceParam: string | null): Promise<Response> {
+  const since = parseSince(sinceParam);
+  if (since === null) return text("Bad since", 400);
+  const { results } = await selectNotesSince(db, mapId, since).all<Note>();
+  return json(results);
 }
 
-/** Deletes a note, and its photos, only if it still has the `seq` the deleting visitor saw. */
-export async function deleteNote({ DB: db, PHOTOS: photos }: Env, mapId: string, id: string, seqParam: string | null): Promise<Response> {
+/** Adds a note while the map has room for its photos; the photos go to R2 first and leave it again if no row is saved. */
+async function createNote({ DB: db, PHOTOS: bucket }: Env, mapId: string, note: NoteInput, photos: Uint8Array[]): Promise<Response> {
+  const count = photos.length;
+  if (count) {
+    const existing = await findNote(db, mapId, note.id);
+    if (existing) return json(existing, 409);
+    await putNotePhotos(bucket, mapId, note.id, photos);
+  }
+  const findOrDropPhotos = async () => {
+    const current = await findNote(db, mapId, note.id);
+    if (!current && count) await deleteNotePhotos(bucket, mapId, note.id, count);
+    return current;
+  };
+  const insert = db
+    .prepare(
+      `INSERT INTO notes (id, map_id, kaek, lat, lng, text, visitor, updated_at, photos, seq)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, (SELECT next_seq FROM maps WHERE id = ?2)
+       WHERE ?9 = 0 OR (SELECT COALESCE(SUM(photos), 0) FROM notes WHERE map_id = ?2 AND deleted_at IS NULL) + ?9 <= ?10
+       ON CONFLICT (map_id, id) DO NOTHING
+       RETURNING ${NOTE_COLUMNS}`,
+    )
+    .bind(note.id, mapId, note.kaek, note.lat, note.lng, note.text, note.visitor, Date.now(), count, PHOTOS_PER_MAP);
+  const created = await writeWithNextSeq(db, mapId, insert).catch(async (error: unknown) => {
+    await findOrDropPhotos();
+    throw error;
+  });
+  if (created) return json(created);
+  const current = await findOrDropPhotos();
+  return current ? json(current, 409) : text("Photo limit reached", 507);
+}
+
+/** Edits a note's text only if it still has the edit's base `seq`; a note without photos keeps some text. */
+async function editNote(db: D1Database, mapId: string, note: NoteInput, seq: number): Promise<Response> {
+  const update = db
+    .prepare(
+      `UPDATE notes SET text = ?1, visitor = ?2, updated_at = ?3, seq = (SELECT next_seq FROM maps WHERE id = ?4)
+       WHERE map_id = ?4 AND id = ?5 AND seq = ?6 AND deleted_at IS NULL AND (photos > 0 OR ?1 <> '')
+       RETURNING ${NOTE_COLUMNS}`,
+    )
+    .bind(note.text, note.visitor, Date.now(), mapId, note.id, seq);
+  const edited = await writeWithNextSeq(db, mapId, update);
+  if (edited) return json(edited);
+  const current = await findNote(db, mapId, note.id);
+  if (!current) return text("Not found", 404);
+  const emptiesTextOnlyNote = note.text === "" && current.photos === 0 && current.seq === seq && current.deleted_at === null;
+  return emptiesTextOnlyNote ? text("Bad note", 400) : json(current, 409);
+}
+
+export async function saveNote(env: Env, mapId: string, id: string, request: Request): Promise<Response> {
+  const body = await parseNoteRequest(request, id);
+  if (!body) return text("Bad note", 400);
+  const { note, photos } = body;
+  return note.seq === undefined ? createNote(env, mapId, note, photos) : editNote(env.DB, mapId, note, note.seq);
+}
+
+/** Deletes a note only if it still has the `seq` the deleting visitor saw, then its photos. */
+export async function deleteNote({ DB: db, PHOTOS: bucket }: Env, mapId: string, id: string, seqParam: string | null): Promise<Response> {
   const seq = parseSeq(seqParam);
   if (seq === null) return text("Bad version", 400);
-  const now = Date.now();
-  const deleted = await db
+  const update = db
     .prepare(
-      `UPDATE notes SET deleted_at = ?1, updated_at = ?1, seq = ${nextSeq("?3")}
-       WHERE id = ?2 AND map_id = ?3 AND seq = ?4 AND deleted_at IS NULL RETURNING *`,
+      `UPDATE notes SET deleted_at = ?1, updated_at = ?1, seq = (SELECT next_seq FROM maps WHERE id = ?2)
+       WHERE map_id = ?2 AND id = ?3 AND seq = ?4 AND deleted_at IS NULL RETURNING ${NOTE_COLUMNS}`,
     )
-    .bind(now, id, mapId, seq)
-    .first<Note>();
-  if (deleted?.photos) await deleteNotePhotos(photos, mapId, id, deleted.photos);
-  return answer(db, mapId, id, deleted);
+    .bind(Date.now(), mapId, id, seq);
+  const deleted = await writeWithNextSeq(db, mapId, update);
+  if (!deleted) return conflict(db, mapId, id);
+  if (deleted.photos) await deleteNotePhotos(bucket, mapId, id, deleted.photos).catch((error: unknown) => console.error(error));
+  return json(deleted);
 }
 
 export async function getPhoto(photos: R2Bucket, mapId: string, noteId: string, indexParam: string): Promise<Response> {
