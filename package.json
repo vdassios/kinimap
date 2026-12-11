@@ -6,7 +6,10 @@
     "dev": "vite",
     "build": "vite build",
     "test": "vitest run",
-    "typecheck": "svelte-check && tsc -p worker",
+    "typecheck": "svelte-check && tsc -p worker && svelte-check --tsconfig ./tsconfig.test.json",
+    "lint": "oxlint",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
     "extract": "node scripts/extract.mjs"
   },
   "dependencies": {
@@ -20,6 +23,8 @@
     "@turf/boolean-intersects": "^7.5.1",
     "@turf/buffer": "^7.5.1",
     "@types/leaflet": "^1.9.23",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "typescript": "^6.0.3",

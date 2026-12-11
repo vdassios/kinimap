@@ -114,10 +114,16 @@ You need Node and pnpm.
 
 `pnpm dev` serves the frontend and the `/api` routes together, on a local D1 database and R2 bucket in `.wrangler/state`. To reset local notes, delete `.wrangler/state` and apply the migrations again.
 
-To check your changes, run the tests, the type checks, and the build:
+To check your changes, run the tests, the type checks, the linter, the format check, and the build:
 
 ```
-pnpm test && pnpm typecheck && pnpm build
+pnpm test && pnpm typecheck && pnpm lint && pnpm format:check && pnpm build
+```
+
+To fix the formatting, run:
+
+```
+pnpm format
 ```
 
 ## Deploy
