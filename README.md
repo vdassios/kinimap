@@ -10,6 +10,8 @@ Maps created before deletion links came with a deletion token instead. To build 
 
 A map opens with every candidate parcel outlined in blue on a grey street map. To see aerial imagery instead, choose Satellite at the top right. Anyone with the link can add notes to a parcel or drop a note anywhere on the map. Each visitor gets their own colour, shown next to their notes and on the notes they drop on the map, so you can see who wrote what. To close a popup, click anywhere outside it. While the popup holds text you haven't saved, an outside click leaves it open, so close it with its × button instead. An open popup sits in the middle of the map, and the map doesn't pan or zoom until you close it. A parcel's notes scroll inside the popup, so the popup doesn't grow as notes are added.
 
+A note can carry up to 6 photos, with or without text. To attach photos, choose the picture button under the note box and pick one or more images. On a phone, the camera button next to it opens the camera, so you can take a photo in place. Take more photos the same way to add them to the note. The photos show above the box until you add the note, and the × on a photo removes it. Before uploading, your browser redraws each photo as a JPEG at most 1,600 px on its long side. This keeps it under the 1 MB limit and removes its location and other metadata. The server also strips any metadata left in the JPEGs, and refuses anything that isn't a JPEG under 1 MB. A map holds at most 300 photos, so delete notes with photos you no longer need to make room. To see a photo full size, choose it. You can edit a photo note's text, but to change its photos, delete the note and add a new one. Deleting a note or a map deletes its photos.
+
 To record the group's call on a parcel, open it and choose YES, MAYBE, or NO. The parcel is then outlined in green, dashed amber, or red, and filled faint green, with amber dots, or faint red. A parcel without a verdict keeps its solid blue outline. The latest choice wins for everyone. To clear it, click the highlighted button again. The legend at the bottom left counts the parcels for each verdict and every note on the map, whether dropped on a spot or attached to a parcel. To hide the parcels with one verdict, such as NO, choose that row in the legend, and choose it again to show them. The filter applies only in your browser and resets when you reload the page. A parcel whose verdict changes to a hidden one leaves the map. A KAEK search for a hidden parcel shows its verdict again.
 
 To narrow the parcels further, choose the chips under the legend's rows. The map then shows only the parcels that match every chip you turned on, and the legend's verdict counts include only those parcels:
@@ -113,7 +115,7 @@ pnpm test && pnpm typecheck && pnpm build
 
 ## Deploy
 
-The app runs on Cloudflare Workers, with static assets and a D1 database. You need a Cloudflare account.
+The app runs on Cloudflare Workers, with static assets, a D1 database, and an R2 bucket for note photos. You need a Cloudflare account.
 
 1. Log in to Cloudflare:
 
@@ -129,21 +131,29 @@ The app runs on Cloudflare Workers, with static assets and a D1 database. You ne
 
 3. Copy the `database_id` it prints into `d1_databases` in `wrangler.jsonc`.
 
-4. Create the tables in the remote database:
+4. Create the bucket for note photos:
+
+   ```
+   pnpm wrangler r2 bucket create kinimap-photos
+   ```
+
+   R2 must be enabled on your account first, in the R2 section of the Cloudflare dashboard.
+
+5. Create the tables in the remote database:
 
    ```
    pnpm wrangler d1 migrations apply DB --remote
    ```
 
-5. Build and deploy:
+6. Build and deploy:
 
    ```
    pnpm build && pnpm wrangler deploy
    ```
 
-6. Open the Worker URL that the deploy printed, and create a map.
+7. Open the Worker URL that the deploy printed, and create a map.
 
-When you deploy an update that adds a migration, apply it to the remote database (step 4) before you deploy the Worker (step 5).
+When you deploy an update that adds a migration, apply it to the remote database (step 5) before you deploy the Worker (step 6).
 
 When a deploy changes the requests or responses of the notes API, bump `API_VERSION` in `src/note.ts`. Open tabs then reload to get the new page.
 

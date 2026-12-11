@@ -8,9 +8,14 @@ export interface Note {
   updated_at: number;
   seq: number;
   deleted_at: number | null;
+  photos: number;
 }
 
 export type NoteInput = Pick<Note, "id" | "kaek" | "lat" | "lng" | "text" | "visitor"> & { seq?: number };
+
+export const PHOTO_MAX_BYTES = 1_000_000;
+export const PHOTOS_PER_NOTE = 6;
+export const PHOTOS_PER_MAP = 300;
 
 export const VERDICTS = ["yes", "maybe", "no"] as const;
 
@@ -35,4 +40,4 @@ export interface CreatedMap {
   token: string;
 }
 
-export const API_VERSION = 4;
+export const API_VERSION = 5;

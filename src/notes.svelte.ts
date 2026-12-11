@@ -1,5 +1,5 @@
 import { isRecent, type ParcelActivity } from "./filters";
-import { API_VERSION, type CreatedMap, type Note, type NoteInput, type ParcelVerdict, type Verdict, type Visitor } from "./note";
+import { API_VERSION, PHOTOS_PER_MAP, type CreatedMap, type Note, type NoteInput, type ParcelVerdict, type Verdict, type Visitor } from "./note";
 import { visitorId } from "./visitor";
 
 export type { Note, Verdict };
@@ -47,7 +47,7 @@ class Conflict extends Error {
 }
 
 /** Sends an API request; after a 426 it reloads the page, or, with unsaved text, stops sending requests. A 410 marks the map missing. */
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function send(path: string, init?: RequestInit): Promise<Response> {
   if (notesState.outdated) throw new Error(OUTDATED);
   const response = await fetch(`/api${path}`, {
     ...init,
@@ -64,9 +64,12 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (response.status === 403) throw new Error("That token doesn't match this map.");
   if (response.status === 409) throw new Conflict(await response.json());
+  if (response.status === 507) throw new Error(`This map holds its limit of ${PHOTOS_PER_MAP} photos. Delete some to add more.`);
   if (!response.ok) throw new Error(`The server answered ${response.status}.`);
-  return response.json();
+  return response;
 }
+
+const call = async <T>(path: string, init?: RequestInit): Promise<T> => (await send(path, init)).json();
 
 /** Keeps the newest version of each changed note and republishes the live notes in edit order. */
 function apply(changes: Note[]): void {
@@ -135,8 +138,18 @@ export const refresh = () =>
     localStorage.setItem(lastVisitKey(), String(Date.now()));
   });
 
-export const saveNote = (note: NoteInput) =>
-  attempt(async () => apply([await call<Note>(`/notes/${note.id}`, { method: "PUT", body: JSON.stringify(note) })]));
+function noteBody(note: NoteInput, photos: Blob[]): BodyInit {
+  if (!photos.length) return JSON.stringify(note);
+  const form = new FormData();
+  form.set("note", JSON.stringify(note));
+  for (const photo of photos) form.append("photo", photo, "photo.jpg");
+  return form;
+}
+
+export const saveNote = (note: NoteInput, photos: Blob[] = []) =>
+  attempt(async () => apply([await call<Note>(`/notes/${note.id}`, { method: "PUT", body: noteBody(note, photos) })]));
+
+export const fetchPhoto = async (noteId: string, index: number) => (await send(`/notes/${noteId}/photos/${index}`)).blob();
 
 export const deleteNote = (note: Note) =>
   attempt(async () => apply([await call<Note>(`/notes/${note.id}?seq=${note.seq}`, { method: "DELETE" })]));

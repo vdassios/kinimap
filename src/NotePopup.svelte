@@ -1,6 +1,6 @@
 <script lang="ts" module>
   import * as L from "leaflet";
-  import { VERDICTS, type Verdict } from "./note";
+  import { PHOTOS_PER_NOTE, VERDICTS, type Verdict } from "./note";
 
   export interface Parcel {
     kaek: string;
@@ -30,12 +30,19 @@
     maybe: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.6-2.4 2.3-2.4 2.3M12 16.5h.01",
     no: "M18 6 6 18M6 6l12 12",
   };
+
+  const IMAGE_ICON =
+    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM21 15l-3.09-3.09a2 2 0 0 0-2.82 0L6 21";
+  const CAMERA_ICON =
+    "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3ZM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z";
 </script>
 
 <script lang="ts">
   import { tick } from "svelte";
   import Icon from "./Icon.svelte";
-  import { deleteNote, notesState, saveNote, saveVerdict, verdictOf, type Note } from "./notes.svelte";
+  import { deleteNote, fetchPhoto, notesState, saveNote, saveVerdict, verdictOf, type Note } from "./notes.svelte";
+  import Photo from "./Photo.svelte";
+  import { preparePhoto } from "./photo";
   import { VERDICT_BUTTON_COLOURS } from "./theme";
   import { colourOf, visitorId } from "./visitor";
 
@@ -60,6 +67,8 @@
   );
 
   let draft = $state("");
+  let pending = $state.raw<Blob[]>([]);
+  let adding = $state(false);
   let editing = $state.raw<Note | null>(null);
   let editingSeq = $state(0);
   let editText = $state("");
@@ -77,7 +86,7 @@
   });
 
   $effect(() => {
-    notesState.unsaved = draft.trim() !== "" || (editing !== null && editText !== editing.text);
+    notesState.unsaved = draft.trim() !== "" || pending.length > 0 || (editing !== null && editText !== editing.text);
     return () => (notesState.unsaved = false);
   });
 
@@ -87,11 +96,33 @@
     setTimeout(() => (copied = false), 1500);
   }
 
+  async function pickPhotos(event: Event & { currentTarget: HTMLInputElement }) {
+    const input = event.currentTarget;
+    const files = [...(input.files ?? [])];
+    input.value = "";
+    notesState.error = "";
+    try {
+      for (const file of files) {
+        if (pending.length >= PHOTOS_PER_NOTE) {
+          notesState.error = `A note holds up to ${PHOTOS_PER_NOTE} photos.`;
+          break;
+        }
+        pending = [...pending, await preparePhoto(file)];
+      }
+    } catch (error) {
+      notesState.error = error instanceof Error ? error.message : String(error);
+    }
+  }
+
   async function add() {
-    if (!place || !draft.trim()) return;
-    const { ok } = await saveNote({ id: crypto.randomUUID(), ...place, text: draft.trim(), visitor: visitorId });
+    if (!place || (!draft.trim() && !pending.length)) return;
+    adding = true;
+    const note = { id: crypto.randomUUID(), ...place, text: draft.trim(), visitor: visitorId };
+    const { ok } = await saveNote(note, pending);
+    adding = false;
     if (!ok) return;
     draft = "";
+    pending = [];
     if (!parcel) return onclose();
     await tick();
     notesList?.lastElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -105,7 +136,7 @@
   }
 
   async function saveEdit() {
-    if (!editing || !editText.trim()) return;
+    if (!editing || (!editText.trim() && !editing.photos)) return;
     const { ok, current } = await saveNote({ ...editing, text: editText.trim(), visitor: visitorId, seq: editingSeq });
     if (ok) editing = null;
     else if (current) editingSeq = current.seq;
@@ -223,7 +254,9 @@
   {#if note.id === staleDeleteId}
     <p class="notice">Someone else changed this note, so it was not deleted. Delete again if you still want to.</p>
   {/if}
-  <p class="text">{note.text}</p>
+  {#if note.text}
+    <p class="text">{note.text}</p>
+  {/if}
   {#if confirmDeleteId === note.id}
     <div class="confirm">
       <span>Delete this note?</span>
@@ -265,13 +298,49 @@
   <div class="row">
     <button type="button" class="btn btn-quiet" onclick={() => (editing = null)}>Cancel</button>
     {#if live}
-      <button type="button" class="btn btn-primary" onclick={saveEdit} disabled={!editText.trim()}>Save</button>
+      <button type="button" class="btn btn-primary" onclick={saveEdit} disabled={!editText.trim() && !base.photos}>Save</button>
     {/if}
   </div>
 {/snippet}
 
+{#snippet notePhotos(note: Note)}
+  <div class="photos">
+    {#each { length: note.photos }, index}
+      {#await fetchPhoto(note.id, index)}
+        <span class="slot"></span>
+      {:then blob}
+        <Photo {blob} />
+      {:catch}
+        <span class="slot">Couldn't load</span>
+      {/await}
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet photoPicker(label: string, icon: string, capture?: "environment")}
+  <label class="btn btn-quiet picker" class:take={capture} title={label}>
+    <Icon path={icon} />
+    <input
+      type="file"
+      accept="image/*"
+      multiple={!capture}
+      {capture}
+      aria-label={label}
+      disabled={pending.length >= PHOTOS_PER_NOTE}
+      onchange={pickPhotos}
+    />
+  </label>
+{/snippet}
+
 {#snippet composer()}
   <div class="composer">
+    {#if pending.length}
+      <div class="photos">
+        {#each pending as blob (blob)}
+          <Photo {blob} onremove={() => (pending = pending.filter((each) => each !== blob))} />
+        {/each}
+      </div>
+    {/if}
     <textarea
       class="field"
       bind:value={draft}
@@ -280,7 +349,11 @@
       aria-label={parcel ? "Add a note" : "Add note here"}
     ></textarea>
     <div class="row">
-      <button type="button" class="btn btn-primary" onclick={add} disabled={!draft.trim()}>Add note</button>
+      {@render photoPicker("Attach photos", IMAGE_ICON)}
+      {@render photoPicker("Take a photo", CAMERA_ICON, "environment")}
+      <button type="button" class="btn btn-primary add" onclick={add} disabled={adding || (!draft.trim() && !pending.length)}>
+        {adding ? "Adding…" : "Add note"}
+      </button>
     </div>
   </div>
 {/snippet}
@@ -297,6 +370,9 @@
       {#each shown as note (note.id)}
         <li>
           <span class="dot" style:background={colourOf(note.visitor)}></span>
+          {#if note.photos}
+            {@render notePhotos(note)}
+          {/if}
           {#if editing?.id === note.id}
             {@render noteEditor(editing)}
           {:else}
@@ -550,6 +626,50 @@
     justify-content: flex-end;
     margin-top: 8px;
   }
+  .photos {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+    padding-bottom: 2px;
+    overflow-x: auto;
+  }
+  .slot {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 88px;
+    height: 88px;
+    border-radius: var(--radius-control);
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    font-size: 11px;
+    text-align: center;
+  }
+  .picker {
+    position: relative;
+  }
+  .picker:has(input:disabled) {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .picker:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .picker input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .take {
+    display: none;
+  }
+  .add {
+    margin-left: auto;
+  }
   .notice {
     margin-bottom: 6px;
     padding: 6px 10px;
@@ -560,6 +680,9 @@
     font-size: 12px;
   }
   @media (max-width: 639px) {
+    .take {
+      display: inline-flex;
+    }
     .notes {
       flex-shrink: 0;
       max-height: none;

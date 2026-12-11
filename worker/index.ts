@@ -1,13 +1,17 @@
-import { API_VERSION, NAME_MAX_LENGTH, VERDICTS, type CreatedMap, type Note, type NoteInput, type ParcelVerdict, type Visitor } from "../src/note";
+import { API_VERSION, NAME_MAX_LENGTH, PHOTO_MAX_BYTES, PHOTOS_PER_MAP, PHOTOS_PER_NOTE, VERDICTS, type CreatedMap, type Note, type NoteInput, type ParcelVerdict, type Visitor } from "../src/note";
+import { stripJpegMetadata } from "./jpeg";
 
 export interface Env {
   DB: D1Database;
+  PHOTOS: R2Bucket;
 }
 
 type Place = Pick<Note, "kaek" | "lat" | "lng">;
 
 const MAP_ID = /^[0-9a-f]{32}$/;
 const NOTE_PATH = /^\/api\/notes\/([\w-]{1,64})$/;
+const PHOTO_PATH = /^\/api\/notes\/([\w-]{1,64})\/photos\/(\d)$/;
+const FORM_OVERHEAD_BYTES = 16_384;
 const VERDICT_PATH = /^\/api\/verdicts\/([\w-]{1,64})$/;
 const VISITOR_PATH = /^\/api\/visitors\/([\w-]{1,64})$/;
 
@@ -32,8 +36,19 @@ async function createMap(db: D1Database): Promise<Response> {
   return Response.json({ id, token } satisfies CreatedMap, { status: 201 });
 }
 
+const photoKey = (mapId: string, noteId: string, index: number) => `${mapId}/${noteId}/${index}`;
+
+async function deleteMapPhotos(photos: R2Bucket, mapId: string): Promise<void> {
+  let cursor: string | undefined;
+  do {
+    const listed = await photos.list({ prefix: `${mapId}/`, cursor });
+    if (listed.objects.length) await photos.delete(listed.objects.map((object) => object.key));
+    cursor = listed.truncated ? listed.cursor : undefined;
+  } while (cursor);
+}
+
 /** Deletes a map, and through foreign keys its notes and verdicts, when the token matches. */
-async function deleteMap(db: D1Database, mapId: string, request: Request): Promise<Response> {
+async function deleteMap({ DB: db, PHOTOS: photos }: Env, mapId: string, request: Request): Promise<Response> {
   const body = await request.json().catch(() => null);
   const token = (body as { token?: unknown } | null)?.token;
   if (typeof token !== "string") return new Response("Bad token", { status: 400 });
@@ -41,7 +56,9 @@ async function deleteMap(db: D1Database, mapId: string, request: Request): Promi
     .prepare("DELETE FROM maps WHERE id = ? AND token_hash = ? RETURNING id")
     .bind(mapId, await sha256(token.trim()))
     .first<{ id: string }>();
-  return deleted ? Response.json(deleted) : new Response("Wrong token", { status: 403 });
+  if (!deleted) return new Response("Wrong token", { status: 403 });
+  await deleteMapPhotos(photos, mapId);
+  return Response.json(deleted);
 }
 
 /** Returns where a note sits: on a parcel (kaek only) or on the map (lat and lng only). */
@@ -51,13 +68,62 @@ function toPlace({ kaek = null, lat = null, lng = null }: Record<string, unknown
   return null;
 }
 
-function toNote(id: string, body: unknown): NoteInput | null {
+/** Reads a note; a new one needs text or photos, and an edit leaves the photos alone. */
+function toNote(id: string, body: unknown, hasPhoto: boolean): NoteInput | null {
   if (typeof body !== "object" || body === null) return null;
   const fields = body as Record<string, unknown>;
   const { text, visitor, seq } = fields;
-  if (typeof text !== "string" || !text.trim() || typeof visitor !== "string") return null;
+  if (typeof text !== "string" || typeof visitor !== "string") return null;
+  const isEdit = typeof seq === "number";
+  if (isEdit && hasPhoto) return null;
+  if (!isEdit && !text.trim() && !hasPhoto) return null;
   const place = toPlace(fields);
-  return place && { id, ...place, text, visitor, seq: typeof seq === "number" ? seq : undefined };
+  return place && { id, ...place, text, visitor, seq: isEdit ? seq : undefined };
+}
+
+interface NoteBody {
+  fields: unknown;
+  photos: Uint8Array[];
+}
+
+/** Returns the uploaded JPEGs stripped of metadata, or null when one is too large or not a JPEG. */
+async function readPhotos(files: (File | string)[]): Promise<Uint8Array[] | null> {
+  const photos: Uint8Array[] = [];
+  for (const file of files) {
+    if (!(file instanceof File) || file.size > PHOTO_MAX_BYTES) return null;
+    const photo = stripJpegMetadata(new Uint8Array(await file.arrayBuffer()));
+    if (!photo) return null;
+    photos.push(photo);
+  }
+  return photos;
+}
+
+/** Reads a JSON note, or a form with the note's JSON in `note` and up to six JPEGs in `photo`. */
+async function readNoteBody(request: Request): Promise<NoteBody | null> {
+  if (!request.headers.get("Content-Type")?.startsWith("multipart/form-data")) {
+    return { fields: await request.json().catch(() => null), photos: [] };
+  }
+  const maxBytes = PHOTOS_PER_NOTE * PHOTO_MAX_BYTES + FORM_OVERHEAD_BYTES;
+  if (Number(request.headers.get("Content-Length")) > maxBytes) return null;
+  const form = await request.formData().catch(() => null);
+  const note = form?.get("note");
+  const files = form?.getAll("photo") ?? [];
+  if (typeof note !== "string" || files.length < 1 || files.length > PHOTOS_PER_NOTE) return null;
+  const photos = await readPhotos(files);
+  if (!photos) return null;
+  try {
+    return { fields: JSON.parse(note), photos };
+  } catch {
+    return null;
+  }
+}
+
+async function photosOnMap(db: D1Database, mapId: string): Promise<number> {
+  const row = await db
+    .prepare("SELECT COALESCE(SUM(photos), 0) AS count FROM notes WHERE map_id = ? AND deleted_at IS NULL")
+    .bind(mapId)
+    .first<{ count: number }>();
+  return row?.count ?? 0;
 }
 
 /** Returns notes changed after the `since` sequence number, oldest first; a first load skips deleted notes. */
@@ -69,22 +135,22 @@ async function listChanges(db: D1Database, mapId: string, since: number): Promis
   return Response.json(results);
 }
 
-function insertNote(db: D1Database, mapId: string, note: NoteInput, now: number): D1PreparedStatement {
+function insertNote(db: D1Database, mapId: string, note: NoteInput, photos: number, now: number): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO notes (id, map_id, kaek, lat, lng, text, visitor, updated_at, seq)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ${NEXT_SEQ}) ON CONFLICT DO NOTHING RETURNING *`,
+      `INSERT INTO notes (id, map_id, kaek, lat, lng, text, visitor, updated_at, photos, seq)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ${NEXT_SEQ}) ON CONFLICT DO NOTHING RETURNING *`,
     )
-    .bind(note.id, mapId, note.kaek, note.lat, note.lng, note.text, note.visitor, now);
+    .bind(note.id, mapId, note.kaek, note.lat, note.lng, note.text, note.visitor, now, photos);
 }
 
 function editNote(db: D1Database, mapId: string, note: NoteInput, now: number): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE notes SET text = ?, visitor = ?, updated_at = ?, seq = ${NEXT_SEQ}
-       WHERE id = ? AND map_id = ? AND seq = ? AND deleted_at IS NULL RETURNING *`,
+       WHERE id = ? AND map_id = ? AND seq = ? AND deleted_at IS NULL AND (photos > 0 OR ? <> '') RETURNING *`,
     )
-    .bind(note.text, note.visitor, now, note.id, mapId, note.seq);
+    .bind(note.text, note.visitor, now, note.id, mapId, note.seq, note.text.trim());
 }
 
 /** Answers with the changed row; if nothing changed, with 409 and the current row, or 404 when there is none. */
@@ -94,16 +160,44 @@ async function answer(db: D1Database, mapId: string, id: string, changed: Note |
   return current ? Response.json(current, { status: 409 }) : new Response("Not found", { status: 404 });
 }
 
-/** Adds a note, or edits it only if it still has the edit's base `seq`. */
-async function saveNote(db: D1Database, mapId: string, id: string, request: Request): Promise<Response> {
-  const note = toNote(id, await request.json().catch(() => null));
+/** Adds a note with optional photos while the map has room for them, or edits its text only if it still has the edit's base `seq`. */
+async function saveNote({ DB: db, PHOTOS: photos }: Env, mapId: string, id: string, request: Request): Promise<Response> {
+  const body = await readNoteBody(request);
+  const count = body?.photos.length ?? 0;
+  const note = body && toNote(id, body.fields, count > 0);
   if (!note) return new Response("Bad note", { status: 400 });
-  const save = note.seq === undefined ? insertNote : editNote;
-  return answer(db, mapId, id, await save(db, mapId, note, Date.now()).first<Note>());
+  if (count && (await photosOnMap(db, mapId)) + count > PHOTOS_PER_MAP) {
+    return new Response("Photo limit reached", { status: 507 });
+  }
+  const now = Date.now();
+  const save = note.seq === undefined ? insertNote(db, mapId, note, count, now) : editNote(db, mapId, note, now);
+  const saved = await save.first<Note>();
+  if (saved && count) {
+    await Promise.all(
+      body.photos.map((photo, index) =>
+        photos.put(photoKey(mapId, id, index), photo, { httpMetadata: { contentType: "image/jpeg" } }),
+      ),
+    );
+  }
+  return answer(db, mapId, id, saved);
 }
 
-/** Deletes a note only if it still has the `seq` the deleting visitor saw. */
-async function deleteNote(db: D1Database, mapId: string, id: string, seq: number): Promise<Response> {
+/** Serves a note's photo so the browser shows it only as an image and keeps it, since it never changes. */
+async function getPhoto(photos: R2Bucket, mapId: string, id: string, index: number): Promise<Response> {
+  const photo = await photos.get(photoKey(mapId, id, index));
+  if (!photo) return new Response("Not found", { status: 404 });
+  return new Response(photo.body, {
+    headers: {
+      "Content-Type": "image/jpeg",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Cache-Control": "private, max-age=31536000, immutable",
+    },
+  });
+}
+
+/** Deletes a note, and its photos, only if it still has the `seq` the deleting visitor saw. */
+async function deleteNote({ DB: db, PHOTOS: photos }: Env, mapId: string, id: string, seq: number): Promise<Response> {
   if (!Number.isInteger(seq) || seq < 1) return new Response("Bad version", { status: 400 });
   const now = Date.now();
   const deleted = await db
@@ -113,6 +207,9 @@ async function deleteNote(db: D1Database, mapId: string, id: string, seq: number
     )
     .bind(now, now, id, mapId, seq)
     .first<Note>();
+  if (deleted?.photos) {
+    await photos.delete(Array.from({ length: deleted.photos }, (_, index) => photoKey(mapId, id, index)));
+  }
   return answer(db, mapId, id, deleted);
 }
 
@@ -168,15 +265,18 @@ async function saveVisitor(db: D1Database, id: string, request: Request): Promis
   return Response.json(saved);
 }
 
-function route(request: Request, db: D1Database, mapId: string): Promise<Response> | Response {
+function route(request: Request, env: Env, mapId: string): Promise<Response> | Response {
+  const db = env.DB;
   const { pathname, searchParams } = new URL(request.url);
-  if (pathname === "/api/map" && request.method === "DELETE") return deleteMap(db, mapId, request);
+  if (pathname === "/api/map" && request.method === "DELETE") return deleteMap(env, mapId, request);
   if (pathname === "/api/notes" && request.method === "GET") {
     return listChanges(db, mapId, Number(searchParams.get("since")) || 0);
   }
   const id = NOTE_PATH.exec(pathname)?.[1];
-  if (id && request.method === "PUT") return saveNote(db, mapId, id, request);
-  if (id && request.method === "DELETE") return deleteNote(db, mapId, id, Number(searchParams.get("seq")));
+  if (id && request.method === "PUT") return saveNote(env, mapId, id, request);
+  if (id && request.method === "DELETE") return deleteNote(env, mapId, id, Number(searchParams.get("seq")));
+  const [, photoNoteId, photoIndex] = PHOTO_PATH.exec(pathname) ?? [];
+  if (photoNoteId && request.method === "GET") return getPhoto(env.PHOTOS, mapId, photoNoteId, Number(photoIndex));
   if (pathname === "/api/verdicts" && request.method === "GET") return listVerdicts(db, mapId);
   const kaek = VERDICT_PATH.exec(pathname)?.[1];
   if (kaek && request.method === "PUT") return saveVerdict(db, mapId, kaek, request);
@@ -196,13 +296,13 @@ async function handle(request: Request, env: Env): Promise<Response> {
   const mapId = request.headers.get("X-Map-Id") ?? "";
   const map = MAP_ID.test(mapId) && (await env.DB.prepare("SELECT id FROM maps WHERE id = ?").bind(mapId).first());
   if (!map) return new Response("No such map", { status: 410 });
-  return route(request, env.DB, mapId);
+  return route(request, env, mapId);
 }
 
 export default {
   async fetch(request, env) {
     const response = await handle(request, env);
-    response.headers.set("Cache-Control", "no-store");
+    if (!response.headers.has("Cache-Control")) response.headers.set("Cache-Control", "no-store");
     return response;
   },
 } satisfies ExportedHandler<Env>;
