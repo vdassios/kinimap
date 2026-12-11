@@ -10,7 +10,9 @@ Maps created before deletion links came with a deletion token instead. To build 
 
 A map opens with every candidate parcel outlined in blue on a grey street map. To see aerial imagery instead, choose Satellite at the top right. Anyone with the link can add notes to a parcel or drop a note anywhere on the map. Each visitor gets their own colour, shown next to their notes and on the notes they drop on the map, so you can see who wrote what. A popup opens in the middle of the screen, or along the bottom on a phone, and the map centres on the point you clicked behind it. The map doesn't respond until you close the popup. To close it, choose its × button at the top right, press `Escape`, or click anywhere outside it. While the popup holds text you haven't saved, `Escape` and an outside click leave it open, so close it with its × button instead. A parcel's notes scroll inside the popup, so the popup doesn't grow as notes are added.
 
-A note can carry up to 6 photos, with or without text. To attach photos, choose the picture button under the note box and pick one or more images. On a phone, the camera button next to it opens the camera, so you can take a photo in place. Take more photos the same way to add them to the note. The photos show above the box until you add the note, and the × on a photo removes it. Before uploading, your browser redraws each photo as a JPEG at most 1,600 px on its long side. This keeps it under the 1 MB limit and removes its location and other metadata. The server also strips any metadata left in the JPEGs, and refuses anything that isn't a JPEG under 1 MB. A map holds at most 300 photos, so delete notes with photos you no longer need to make room. To see a photo full size, choose it. The viewer opens over the map. If the note has more than one photo, choose the arrows or press the Left and Right arrow keys to move between them. To close the viewer and go back to the popup, press `Escape` or click outside the photo. You can edit a photo note's text, but to change its photos, delete the note and add a new one. Deleting a note or a map deletes its photos.
+If the parcels don't load, a banner at the top asks you to check your connection and reload the page. If the map can't check for updates, a banner shows the error until the next check works. To hide it sooner, choose its × button.
+
+A note can carry up to 6 photos, with or without text. To attach photos, choose the picture button under the note box and pick one or more images. On a phone, the camera button next to it opens the camera, so you can take a photo in place. Take more photos the same way to add them to the note. The photos show above the box until you add the note, and the × on a photo removes it. Before uploading, your browser redraws each photo as a JPEG at most 1,600 px on its long side. This keeps it under the 1 MB limit and removes its location and other metadata. The server also strips any metadata left in the JPEGs, and refuses anything that isn't a JPEG under 1 MB. A map holds at most 300 photos, so delete notes with photos you no longer need to make room. To see a photo full size, choose it. The viewer opens over the map. If the note has more than one photo, choose the arrows or press the Left and Right arrow keys to move between them. To close the viewer and go back to the popup, choose its × button, press `Escape`, or click outside the photo. You can edit a photo note's text, but to change its photos, delete the note and add a new one. Deleting a note or a map deletes its photos.
 
 To record the group's call on a parcel, open it and choose YES, MAYBE, or NO. The parcel is then outlined in green, dashed amber, or red, and filled faint green, with amber dots, or faint red. A parcel without a verdict keeps its solid blue outline. The latest choice wins for everyone. To clear it, click the highlighted button again. The legend at the bottom left counts the parcels for each verdict and every note on the map, whether dropped on a spot or attached to a parcel. To hide the parcels with one verdict, such as NO, choose that row in the legend, and choose it again to show them. The filter applies only in your browser and resets when you reload the page. A parcel whose verdict changes to a hidden one leaves the map. A KAEK search for a hidden parcel shows its verdict again.
 
@@ -88,6 +90,8 @@ Each key works only from the hosts listed for it in your CARTO account. The prod
 
 CARTO serves raster tiles up to zoom 18, so at closer zooms the street map shows enlarged zoom-18 tiles.
 
+The tile credits fold into an i badge at the bottom right. To read them, hover over the badge, or tap it on a phone. To fold them again on a phone, tap anywhere else.
+
 ## Develop
 
 You need Node and pnpm.
@@ -112,9 +116,17 @@ You need Node and pnpm.
 
 4. Open the URL that Vite prints, such as `http://localhost:5173/`, and choose **Create a map**.
 
-`pnpm dev` serves the frontend and the `/api` routes together, on a local D1 database and R2 bucket in `.wrangler/state`. To reset local notes, delete `.wrangler/state` and apply the migrations again.
+`pnpm dev` serves the frontend and the `/api` routes together, on a local D1 database and R2 bucket in `.wrangler/state`. The migrations command in step 2 writes to the same `.wrangler/state`, so `pnpm dev` sees its tables. To reset local notes, delete `.wrangler/state` and apply the migrations again.
 
-To check your changes, run the tests, the type checks, the linter, the format check, and the build:
+When you pull a change that adds a migration, such as `0008_isolate_notes_and_visitors.sql`, apply it to your local database before you run `pnpm dev`:
+
+```
+pnpm wrangler d1 migrations apply DB --local
+```
+
+The Worker needs the tables and columns from every migration, so until you apply it, the API answers with errors.
+
+To check your changes, run the tests (`pnpm test`), the type checks (`pnpm typecheck`), the linter (`pnpm lint`), the format check (`pnpm format:check`), and the build (`pnpm build`) together:
 
 ```
 pnpm test && pnpm typecheck && pnpm lint && pnpm format:check && pnpm build
@@ -180,9 +192,9 @@ The app runs on Cloudflare Workers, with static assets, a D1 database, and an R2
 
 7. Open the Worker URL that the deploy printed, and create a map.
 
-When you deploy an update that adds a migration, apply it to the remote database (step 5) before you deploy the Worker (step 6).
+When you deploy an update that adds a migration, apply it to the remote database (step 5) before you deploy the Worker (step 6). For example, the Worker that isolates each map's notes and names needs `0008_isolate_notes_and_visitors.sql`, and fails on a database without it.
 
-When a deploy changes the requests or responses of the notes API, bump `API_VERSION` in `shared/protocol.ts`. Open tabs then reload to get the new page.
+When a deploy changes the requests or responses of the notes API, bump `API_VERSION` in `shared/protocol.ts`. Open tabs then reload to get the new page the next time they call the API. A tab with text you haven't saved keeps it and shows a banner instead, so you can copy the text before you reload. Version 6 replaced the separate notes, verdicts, and visitors requests with one sync request, so tabs still open on version 5 reload after you deploy it.
 
 The candidate parcels are public data and are served to anyone. Every `/api` route except map creation needs the id of an existing map in the `X-Map-Id` header.
 
@@ -190,7 +202,7 @@ The candidate parcels are public data and are served to anyone. Every `/api` rou
 
 Before maps, one shared link ending in `#k=<key>` opened the only map. Migration `0005_maps.sql` moves its notes and verdicts into a map with a new random id, and the old link stops working.
 
-1. Apply the migration and deploy, as in steps 4 and 5.
+1. Apply the migration and deploy, as in steps 5 and 6.
 
 2. Read the new map's id:
 
