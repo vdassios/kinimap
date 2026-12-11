@@ -155,7 +155,7 @@ export function verdictOf(parcel: { kaek: string; no_use_neighbour_count: number
   return parcel.no_use_neighbour_count > 0 ? "maybe" : null;
 }
 
-export function parcelActivity(): ParcelActivity {
+const activity = $derived.by((): ParcelActivity => {
   const recent = new Set(notesState.notes.filter(changedSinceLastVisit).map((note) => note.kaek));
   for (const [kaek, changed] of Object.entries(notesState.recentVerdicts)) if (changed) recent.add(kaek);
   return {
@@ -163,7 +163,10 @@ export function parcelActivity(): ParcelActivity {
     photographed: new Set(notesState.notes.filter((note) => note.photos > 0).map((note) => note.kaek)),
     recent,
   };
-}
+});
+
+/** Returns the KAEKs with notes, with photos, and with recent changes, recomputed only when the notes or verdicts change. */
+export const parcelActivity = () => activity;
 
 function applyNames(rows: Visitor[]): void {
   for (const { id, name } of rows) notesState.names[id] = name;
