@@ -29,3 +29,18 @@ export async function readBoundedBytes(request: Request, maxBytes: number): Prom
   }
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
+
+export const methodNotAllowed = (allowed: string[]) =>
+  new Response("Method not allowed", { status: 405, headers: { Allow: allowed.join(", ") } });
+
+const SECURITY_HEADERS = { "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer" };
+const DEFAULT_HEADERS = { "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" };
+
+/** Adds the security headers to a response, keeping a cache policy or CSP it already has. */
+export function withSecurityHeaders(response: Response): Response {
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
+  for (const [name, value] of Object.entries(DEFAULT_HEADERS)) {
+    if (!response.headers.has(name)) response.headers.set(name, value);
+  }
+  return response;
+}

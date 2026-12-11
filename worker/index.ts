@@ -1,6 +1,6 @@
 import { API_VERSION, ENTITY_ID_RE, MAP_ID_RE } from "../shared/protocol";
 import type { Env } from "./env";
-import { HttpError, text } from "./http";
+import { HttpError, methodNotAllowed, text, withSecurityHeaders } from "./http";
 import { createMap, deleteMap } from "./routes/maps";
 import { deleteNote, getPhoto, listNotes, saveNote } from "./routes/notes";
 import { sync } from "./routes/sync";
@@ -63,7 +63,8 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (request.headers.get("X-Api-Version") !== String(API_VERSION)) return text("Reload the page", 426);
   const route = ROUTES.find(({ path }) => path.test(url.pathname));
   const handler = route?.methods[request.method];
-  if (!route || !handler) return text("Not found", 404);
+  if (!route) return text("Not found", 404);
+  if (!handler) return methodNotAllowed(Object.keys(route.methods));
   const mapId = request.headers.get("X-Map-Id") ?? "";
   if (!route.mapless && !(await mapExists(env.DB, mapId))) return text("No such map", 410);
   const params = route.path.exec(url.pathname)?.slice(1) ?? [];
@@ -78,8 +79,6 @@ function errorResponse(error: unknown): Response {
 
 export default {
   async fetch(request, env) {
-    const response = await handle(request, env).catch(errorResponse);
-    if (!response.headers.has("Cache-Control")) response.headers.set("Cache-Control", "no-store");
-    return response;
+    return withSecurityHeaders(await handle(request, env).catch(errorResponse));
   },
 } satisfies ExportedHandler<Env>;
