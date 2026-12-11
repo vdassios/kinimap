@@ -28,8 +28,6 @@
     LOCATION_COLOUR,
     MAYBE_DOTS_BACKGROUND,
     OVERLAY,
-    ROAD_TINT,
-    roadTintTable,
     TILE_FILTERS,
     TILES,
     VERDICT_COLOURS,
@@ -262,13 +260,6 @@
       <rect width="8" height="8" fill={MAYBE_DOTS_BACKGROUND} />
       <circle cx="4" cy="4" r="1.6" fill={VERDICT_COLOURS.maybe} />
     </pattern>
-    <filter id="road-tint" color-interpolation-filters="sRGB">
-      <feComponentTransfer>
-        <feFuncR type="discrete" tableValues={roadTintTable(ROAD_TINT[0])} />
-        <feFuncG type="discrete" tableValues={roadTintTable(ROAD_TINT[1])} />
-        <feFuncB type="discrete" tableValues={roadTintTable(ROAD_TINT[2])} />
-      </feComponentTransfer>
-    </filter>
   </svg>
   <div class="map" {@attach createMap}></div>
 
