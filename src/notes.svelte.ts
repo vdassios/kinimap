@@ -15,20 +15,16 @@ import { visitorId } from "./visitor";
 export type { Note, Verdict };
 
 const DELETION = "/delete/";
-const [linkedMapId, linkedToken = ""] = location.hash.slice(1).split(DELETION);
-if (linkedToken) history.replaceState(null, "", `#${linkedMapId}`);
-
-/** The deletion token from a deletion link; the page strips it from the address on load. */
-export const deletionTokenFromLink = linkedToken;
 
 export function deletionLink(mapId: string, token: string): string {
   return `${location.origin}${location.pathname}#${mapId}${DELETION}${token}`;
 }
 
 export const notesState = $state({
-  mapId: linkedMapId || null,
+  mapId: null as string | null,
   missing: false,
-  deletionToken: "",
+  createdDeletionToken: "",
+  pendingDeleteToken: "",
   notes: [] as Note[],
   verdicts: {} as Record<string, Verdict | null>,
   recentVerdicts: {} as Record<string, boolean>,
@@ -40,8 +36,8 @@ export const notesState = $state({
 
 const OUTDATED = "The map was updated. Copy your text, then reload the page.";
 
-const lastVisitKey = () => `lastVisit:${notesState.mapId}`;
-const lastVisit = Number(storageGet(lastVisitKey())) || Date.now();
+const lastVisitKey = (mapId: string | null) => `lastVisit:${mapId}`;
+let lastVisit = Date.now();
 
 /** Returns whether another visitor changed a note or verdict since this browser last had the map open. */
 export const changedSinceLastVisit = (change: Parameters<typeof isRecent>[0]) => isRecent(change, lastVisit, visitorId);
@@ -49,6 +45,39 @@ export const changedSinceLastVisit = (change: Parameters<typeof isRecent>[0]) =>
 const known = new Map<string, Note>();
 let cursor = 0;
 let verdictSaves = 0;
+
+function initMap(mapId: string | null): void {
+  known.clear();
+  cursor = 0;
+  lastVisit = Number(storageGet(lastVisitKey(mapId))) || Date.now();
+  Object.assign(notesState, {
+    mapId,
+    missing: false,
+    createdDeletionToken: "",
+    pendingDeleteToken: "",
+    notes: [],
+    verdicts: {},
+    recentVerdicts: {},
+    names: {},
+    error: "",
+  });
+}
+
+/** Opens the map named in the address and takes any deletion token out of it; with unsaved text or an unseen deletion link, puts the current map back in the address instead. */
+export function initFromLocation(): void {
+  const [linkedId, token = ""] = location.hash.slice(1).split(DELETION);
+  const mapId = linkedId || null;
+  if (mapId !== notesState.mapId) {
+    if (notesState.unsaved || notesState.createdDeletionToken) {
+      history.replaceState(null, "", notesState.mapId ? `#${notesState.mapId}` : location.pathname);
+      return;
+    }
+    initMap(mapId);
+  }
+  if (!token) return;
+  history.replaceState(null, "", `#${mapId}`);
+  notesState.pendingDeleteToken = token;
+}
 
 class Conflict extends Error {
   constructor(readonly current: Note) {
@@ -59,10 +88,12 @@ class Conflict extends Error {
 /** Sends an API request; after a 426 it reloads the page, or, with unsaved text, stops sending requests. A 410 marks the map missing. */
 async function send(path: string, init?: RequestInit): Promise<Response> {
   if (notesState.outdated) throw new Error(OUTDATED);
+  const mapId = notesState.mapId;
   const response = await fetch(`/api${path}`, {
     ...init,
-    headers: { "X-Map-Id": notesState.mapId ?? "", "X-Api-Version": String(API_VERSION) },
+    headers: { "X-Map-Id": mapId ?? "", "X-Api-Version": String(API_VERSION) },
   });
+  if (notesState.mapId !== mapId) throw new Error("You opened another map before the server answered.");
   if (response.status === 426) {
     notesState.outdated = true;
     if (!notesState.unsaved) location.reload();
@@ -149,7 +180,7 @@ export const refresh = () =>
     cursor = changes.at(-1)?.seq ?? cursor;
     if (verdictSaves === savesBefore) applyVerdicts(verdicts);
     applyNames(visitors);
-    storageSet(lastVisitKey(), String(Date.now()));
+    storageSet(lastVisitKey(notesState.mapId), String(Date.now()));
   });
 
 function noteBody(note: NoteInput, photos: Blob[]): BodyInit {
@@ -185,8 +216,8 @@ export const createMap = () =>
   attempt(async () => {
     const { id, token } = await call<CreatedMap>("/maps", { method: "POST" });
     history.pushState(null, "", `#${id}`);
-    notesState.mapId = id;
-    notesState.deletionToken = token;
+    initMap(id);
+    notesState.createdDeletionToken = token;
   });
 
 export const deleteMap = (token: string) =>

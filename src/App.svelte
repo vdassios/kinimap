@@ -14,7 +14,6 @@
   import {
     changedSinceLastVisit,
     createMap as createMapInstance,
-    deletionTokenFromLink,
     notesState,
     parcelActivity,
     refresh,
@@ -51,7 +50,6 @@
   let hiddenVerdicts = $state<(Verdict | null)[]>([]);
   let filters = $state<ParcelFilters>(NO_FILTERS);
   let askName = $state(!hasBeenAskedName());
-  let confirmDelete = $state(!!deletionTokenFromLink);
   let creating = $state(false);
   let findPlace: ((query: string) => Promise<string>) | undefined;
 
@@ -354,10 +352,10 @@
 
   <Legend {parcels} {basemap} bind:open={legendOpen} bind:hidden={hiddenVerdicts} bind:filters />
 
-  {#if notesState.deletionToken}
-    <DeletionLinkDialog token={notesState.deletionToken} ondone={() => (notesState.deletionToken = "")} />
-  {:else if confirmDelete}
-    <DeleteMapDialog token={deletionTokenFromLink} oncancel={() => (confirmDelete = false)} />
+  {#if notesState.createdDeletionToken}
+    <DeletionLinkDialog token={notesState.createdDeletionToken} ondone={() => (notesState.createdDeletionToken = "")} />
+  {:else if notesState.pendingDeleteToken}
+    <DeleteMapDialog token={notesState.pendingDeleteToken} oncancel={() => (notesState.pendingDeleteToken = "")} />
   {:else if askName}
     <NamePrompt ondone={nameDone} />
   {/if}
