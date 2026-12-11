@@ -1,20 +1,7 @@
 <script lang="ts" module>
   import * as L from "leaflet";
-  import { PHOTOS_PER_NOTE, VERDICTS, type Verdict } from "./note";
-
-  export interface Parcel {
-    kaek: string;
-    use: string;
-    use_code: string;
-    percentage: number;
-    area_m2: number;
-    perimeter_m: number;
-    prop_vert: number;
-    prop_hor: number;
-    neighbour_count: number;
-    neighbour_uses: string[];
-    no_use_neighbour_count: number;
-  }
+  import type { Parcel } from "../shared/parcel";
+  import { PHOTOS_PER_NOTE, VERDICTS, type Verdict } from "../shared/protocol";
 
   function ktimatologioLink({ lat, lng }: { lat: number; lng: number }) {
     const { x, y } = L.CRS.EPSG3857.project(L.latLng(lat, lng));

@@ -40,4 +40,18 @@ export interface CreatedMap {
   token: string;
 }
 
+export interface SyncResponse {
+  notes: Note[];
+  verdicts: ParcelVerdict[];
+  visitors: Visitor[];
+}
+
+export const NOTE_TEXT_MAX_LENGTH = 4000;
+export const JSON_BODY_MAX_BYTES = 32_768;
+export const FORM_OVERHEAD_BYTES = 16_384;
+
+export const MAP_ID_RE = /^[0-9a-f]{32}$/;
+export const KAEK_RE = /^\d{12}$/;
+export const ENTITY_ID_RE = /^[\w-]{1,64}$/;
+
 export const API_VERSION = 5;

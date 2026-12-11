@@ -1,5 +1,8 @@
 import {
   API_VERSION,
+  ENTITY_ID_RE,
+  FORM_OVERHEAD_BYTES,
+  MAP_ID_RE,
   NAME_MAX_LENGTH,
   PHOTO_MAX_BYTES,
   PHOTOS_PER_MAP,
@@ -10,7 +13,7 @@ import {
   type NoteInput,
   type ParcelVerdict,
   type Visitor,
-} from "../src/note";
+} from "../shared/protocol";
 import { stripJpegMetadata } from "./jpeg";
 
 export interface Env {
@@ -20,12 +23,11 @@ export interface Env {
 
 type Place = Pick<Note, "kaek" | "lat" | "lng">;
 
-const MAP_ID = /^[0-9a-f]{32}$/;
-const NOTE_PATH = /^\/api\/notes\/([\w-]{1,64})$/;
-const PHOTO_PATH = /^\/api\/notes\/([\w-]{1,64})\/photos\/(\d)$/;
-const FORM_OVERHEAD_BYTES = 16_384;
-const VERDICT_PATH = /^\/api\/verdicts\/([\w-]{1,64})$/;
-const VISITOR_PATH = /^\/api\/visitors\/([\w-]{1,64})$/;
+const ENTITY_ID = ENTITY_ID_RE.source.slice(1, -1);
+const NOTE_PATH = new RegExp(`^/api/notes/(${ENTITY_ID})$`);
+const PHOTO_PATH = new RegExp(`^/api/notes/(${ENTITY_ID})/photos/(\\d)$`);
+const VERDICT_PATH = new RegExp(`^/api/verdicts/(${ENTITY_ID})$`);
+const VISITOR_PATH = new RegExp(`^/api/visitors/(${ENTITY_ID})$`);
 
 const NEXT_SEQ = "(SELECT COALESCE(MAX(seq), 0) + 1 FROM notes)";
 
@@ -304,7 +306,7 @@ async function handle(request: Request, env: Env): Promise<Response> {
   }
   if (pathname === "/api/maps" && request.method === "POST") return createMap(env.DB);
   const mapId = request.headers.get("X-Map-Id") ?? "";
-  const map = MAP_ID.test(mapId) && (await env.DB.prepare("SELECT id FROM maps WHERE id = ?").bind(mapId).first());
+  const map = MAP_ID_RE.test(mapId) && (await env.DB.prepare("SELECT id FROM maps WHERE id = ?").bind(mapId).first());
   if (!map) return new Response("No such map", { status: 410 });
   return route(request, env, mapId);
 }

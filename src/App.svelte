@@ -7,7 +7,9 @@
   import DeleteMapDialog from "./DeleteMapDialog.svelte";
   import DeletionLinkDialog from "./DeletionLinkDialog.svelte";
   import NamePrompt from "./NamePrompt.svelte";
-  import NotePopup, { type Parcel } from "./NotePopup.svelte";
+  import type { Parcel } from "../shared/parcel";
+  import { KAEK_RE } from "../shared/protocol";
+  import NotePopup from "./NotePopup.svelte";
   import { NO_FILTERS, passes, type ParcelFilters } from "./filters";
   import {
     changedSinceLastVisit,
@@ -278,7 +280,7 @@
       foundAt = null;
       stopFollowing();
       const kaek = query.replace(/\s/g, "");
-      if (/^\d{12}$/.test(kaek)) {
+      if (KAEK_RE.test(kaek)) {
         const parcel = candidates.getLayers().find((layer) => (layer as L.Polygon).feature?.properties.kaek === kaek);
         if (!parcel) return `No candidate parcel has KAEK ${kaek}.`;
         const properties = (parcel as L.Polygon<Parcel>).feature!.properties;

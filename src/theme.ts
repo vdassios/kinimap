@@ -1,5 +1,5 @@
 import type { TileLayerOptions } from "leaflet";
-import type { Verdict } from "./note";
+import type { Verdict } from "../shared/protocol";
 
 export const BASEMAPS = ["map", "satellite"] as const;
 

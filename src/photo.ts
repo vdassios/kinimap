@@ -1,4 +1,4 @@
-import { PHOTO_MAX_BYTES } from "./note";
+import { PHOTO_MAX_BYTES } from "../shared/protocol";
 
 const LONG_EDGE_PX = 1600;
 const JPEG_QUALITY = 0.8;

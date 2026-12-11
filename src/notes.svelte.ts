@@ -8,7 +8,7 @@ import {
   type ParcelVerdict,
   type Verdict,
   type Visitor,
-} from "./note";
+} from "../shared/protocol";
 import { visitorId } from "./visitor";
 
 export type { Note, Verdict };

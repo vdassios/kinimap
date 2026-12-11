@@ -168,7 +168,7 @@ The app runs on Cloudflare Workers, with static assets, a D1 database, and an R2
 
 When you deploy an update that adds a migration, apply it to the remote database (step 5) before you deploy the Worker (step 6).
 
-When a deploy changes the requests or responses of the notes API, bump `API_VERSION` in `src/note.ts`. Open tabs then reload to get the new page.
+When a deploy changes the requests or responses of the notes API, bump `API_VERSION` in `shared/protocol.ts`. Open tabs then reload to get the new page.
 
 The candidate parcels are public data and are served to anyone. Every `/api` route except map creation needs the id of an existing map in the `X-Map-Id` header.
 

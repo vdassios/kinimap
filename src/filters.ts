@@ -1,4 +1,4 @@
-import type { Parcel } from "./NotePopup.svelte";
+import type { Parcel } from "../shared/parcel";
 
 export const AREA_RANGES = [
   { label: "< 300 m²", min: 0, max: 300 },

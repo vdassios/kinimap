@@ -1,6 +1,6 @@
 <script lang="ts">
   import Dialog from "./Dialog.svelte";
-  import { NAME_MAX_LENGTH } from "./note";
+  import { NAME_MAX_LENGTH } from "../shared/protocol";
   import { saveName } from "./notes.svelte";
 
   let { ondone }: { ondone: () => void } = $props();

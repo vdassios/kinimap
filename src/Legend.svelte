@@ -1,7 +1,7 @@
 <script lang="ts">
   import { AREA_RANGES, passes, type ParcelFilters } from "./filters";
   import Icon from "./Icon.svelte";
-  import type { Parcel } from "./NotePopup.svelte";
+  import type { Parcel } from "../shared/parcel";
   import { notesState, parcelActivity, verdictOf, type Verdict } from "./notes.svelte";
   import { verdictStyle, type Basemap } from "./theme";
 

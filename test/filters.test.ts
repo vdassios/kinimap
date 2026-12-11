@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isRecent, NO_FILTERS, passes } from "../src/filters";
-import type { Parcel } from "../src/NotePopup.svelte";
+import type { Parcel } from "../shared/parcel";
 
 function parcel(kaek: string, area_m2: number, prop_hor = 0, prop_vert = 0): Parcel {
   return {
