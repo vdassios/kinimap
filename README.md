@@ -98,15 +98,21 @@ You need Node and pnpm.
    pnpm install
    ```
 
-2. Build the frontend, create the local database, and start the Worker:
+2. Create the local database:
 
    ```
-   pnpm build && pnpm wrangler d1 migrations apply DB --local && pnpm wrangler dev
+   pnpm wrangler d1 migrations apply DB --local
    ```
 
-3. Open `http://localhost:8787/` and choose **Create a map**.
+3. Start the dev server:
 
-`pnpm dev` serves only the frontend, without the `/api` routes, so maps don't load there. To reset local notes, delete `.wrangler/state` and apply the migrations again.
+   ```
+   pnpm dev
+   ```
+
+4. Open the URL that Vite prints, such as `http://localhost:5173/`, and choose **Create a map**.
+
+`pnpm dev` serves the frontend and the `/api` routes together, on a local D1 database and R2 bucket in `.wrangler/state`. To reset local notes, delete `.wrangler/state` and apply the migrations again.
 
 To check your changes, run the tests, the type checks, and the build:
 

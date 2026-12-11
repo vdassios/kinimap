@@ -10,14 +10,15 @@
     "extract": "node scripts/extract.mjs"
   },
   "dependencies": {
-    "@turf/bbox": "^7.5.1",
-    "@turf/boolean-intersects": "^7.5.1",
-    "@turf/buffer": "^7.5.1",
     "leaflet": "^1.9.4"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.2",
     "@cloudflare/workers-types": "^5.20261207.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@turf/bbox": "^7.5.1",
+    "@turf/boolean-intersects": "^7.5.1",
+    "@turf/buffer": "^7.5.1",
     "@types/leaflet": "^1.9.23",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
