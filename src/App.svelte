@@ -3,7 +3,18 @@
   import { mount, unmount, untrack, type ComponentProps } from "svelte";
   import NotePopup, { type Parcel } from "./NotePopup.svelte";
   import { mapKey, notesState, refresh, verdictOf, type Verdict } from "./notes.svelte";
-  import { BASEMAPS, MAYBE_DOTS_BACKGROUND, OVERLAY, TILE_FILTERS, TILES, VERDICT_COLOURS, verdictStyle, type Basemap } from "./theme";
+  import {
+    BASEMAPS,
+    MAYBE_DOTS_BACKGROUND,
+    OVERLAY,
+    ROAD_TINT,
+    roadTintTable,
+    TILE_FILTERS,
+    TILES,
+    VERDICT_COLOURS,
+    verdictStyle,
+    type Basemap,
+  } from "./theme";
   import { colourOf, visitorId } from "./visitor";
 
   const LEGEND: { verdict: Verdict | null; label: string }[] = [
@@ -267,6 +278,13 @@
       <rect width="8" height="8" fill={MAYBE_DOTS_BACKGROUND} />
       <circle cx="4" cy="4" r="1.6" fill={VERDICT_COLOURS.maybe} />
     </pattern>
+    <filter id="road-tint" color-interpolation-filters="sRGB">
+      <feComponentTransfer>
+        <feFuncR type="discrete" tableValues={roadTintTable(ROAD_TINT[0])} />
+        <feFuncG type="discrete" tableValues={roadTintTable(ROAD_TINT[1])} />
+        <feFuncB type="discrete" tableValues={roadTintTable(ROAD_TINT[2])} />
+      </feComponentTransfer>
+    </filter>
   </svg>
   <div class="map" {@attach createMap}></div>
 

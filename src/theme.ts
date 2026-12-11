@@ -36,8 +36,15 @@ export const TILES: Record<Basemap, { url: string; options: TileLayerOptions }[]
   ],
 };
 
+export const ROAD_TINT = [253, 250, 243] as const;
+
+/** Keeps every channel value below 253 and maps the rest to the tint's value, so only Positron's near-white roads change colour. */
+export function roadTintTable(tint: number): string {
+  return Array.from({ length: 256 }, (_, value) => (value >= 253 ? tint : value) / 255).join(" ");
+}
+
 export const TILE_FILTERS: Record<Basemap, string> = {
-  map: "grayscale(1) contrast(0.85) brightness(1.06)",
+  map: "url(#road-tint)",
   satellite: "saturate(0.75) brightness(0.88) contrast(1.04)",
 };
 
