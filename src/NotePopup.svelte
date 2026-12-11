@@ -27,7 +27,16 @@
 <script lang="ts">
   import { tick } from "svelte";
   import Icon from "./Icon.svelte";
-  import { deleteNote, fetchPhoto, notesState, saveNote, saveVerdict, verdictOf, type Note } from "./notes.svelte";
+  import {
+    deleteNote,
+    fetchPhoto,
+    notesState,
+    saveNote,
+    saveVerdict,
+    verdictOf,
+    type Note,
+    type Outcome,
+  } from "./notes.svelte";
   import Photo from "./Photo.svelte";
   import { preparePhoto } from "./photo";
   import { copyText } from "./storage";
@@ -64,6 +73,7 @@
   let confirmDeleteId = $state<string | null>(null);
   let deletingId = $state<string | null>(null);
   let copied = $state(false);
+  let error = $state("");
   let notesList = $state<HTMLUListElement>();
 
   const live = $derived(notes.find((note) => note.id === editing?.id));
@@ -88,27 +98,32 @@
     const input = event.currentTarget;
     const files = [...(input.files ?? [])];
     input.value = "";
-    notesState.error = "";
+    error = "";
     try {
       for (const file of files) {
         if (pending.length >= PHOTOS_PER_NOTE) {
-          notesState.error = `A note holds up to ${PHOTOS_PER_NOTE} photos.`;
+          error = `A note holds up to ${PHOTOS_PER_NOTE} photos.`;
           break;
         }
         pending = [...pending, await preparePhoto(file)];
       }
-    } catch (error) {
-      notesState.error = error instanceof Error ? error.message : String(error);
+    } catch (failure) {
+      error = failure instanceof Error ? failure.message : String(failure);
     }
+  }
+
+  function show(outcome: Outcome) {
+    error = outcome.ok || outcome.current ? "" : outcome.error;
   }
 
   async function add() {
     if (!place || (!draft.trim() && !pending.length)) return;
     adding = true;
     const note = { id: crypto.randomUUID(), ...place, text: draft.trim(), visitor: visitorId };
-    const { ok } = await saveNote(note, pending);
+    const outcome = await saveNote(note, pending);
     adding = false;
-    if (!ok) return;
+    show(outcome);
+    if (!outcome.ok) return;
     draft = "";
     pending = [];
     if (!parcel) return onclose();
@@ -125,17 +140,23 @@
 
   async function saveEdit() {
     if (!editing || (!editText.trim() && !editing.photos)) return;
-    const { ok, current } = await saveNote({ ...editing, text: editText.trim(), visitor: visitorId, seq: editingSeq });
-    if (ok) editing = null;
-    else if (current) editingSeq = current.seq;
+    const outcome = await saveNote({ ...editing, text: editText.trim(), visitor: visitorId, seq: editingSeq });
+    show(outcome);
+    if (outcome.ok) editing = null;
+    else if (outcome.current) editingSeq = outcome.current.seq;
   }
 
   async function remove(note: Note) {
     deletingId = note.id;
-    const { current } = await deleteNote(note);
+    const outcome = await deleteNote(note);
     deletingId = null;
     confirmDeleteId = null;
-    staleDeleteId = current?.deleted_at === null ? note.id : null;
+    show(outcome);
+    staleDeleteId = !outcome.ok && outcome.current?.deleted_at === null ? note.id : null;
+  }
+
+  async function chooseVerdict(kaek: string, verdict: Verdict | null) {
+    show(await saveVerdict(kaek, verdict));
   }
 
   function cancelDeleteOnEscape(event: KeyboardEvent) {
@@ -231,7 +252,7 @@
         type="button"
         aria-pressed={current === verdict}
         style:--colour={VERDICT_BUTTON_COLOURS[verdict]}
-        onclick={() => saveVerdict(parcel.kaek, current === verdict ? null : verdict)}
+        onclick={() => chooseVerdict(parcel.kaek, current === verdict ? null : verdict)}
         ><Icon path={VERDICT_ICONS[verdict]} size={14} stroke={2.25} />{verdict.toUpperCase()}</button
       >
     {/each}
@@ -373,6 +394,10 @@
 
   {#if place}
     {@render composer()}
+  {/if}
+
+  {#if error}
+    <p class="notice" role="alert">{error}</p>
   {/if}
 </div>
 

@@ -132,6 +132,12 @@ textarea {
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
 }
 
+.form-error {
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;

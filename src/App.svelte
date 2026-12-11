@@ -15,6 +15,7 @@
     changedSinceLastVisit,
     createMap as createMapInstance,
     notesState,
+    OUTDATED,
     parcelActivity,
     refresh,
     verdictOf,
@@ -51,6 +52,7 @@
   let filters = $state<ParcelFilters>(NO_FILTERS);
   let askName = $state(!hasBeenAskedName());
   let creating = $state(false);
+  let createError = $state("");
   let findPlace: ((query: string) => Promise<string>) | undefined;
 
   function nameDone() {
@@ -60,8 +62,9 @@
 
   async function create() {
     creating = true;
-    await createMapInstance();
+    const outcome = await createMapInstance();
     creating = false;
+    createError = outcome.ok ? "" : outcome.error;
   }
 
   function stopFollowing() {
@@ -369,6 +372,7 @@
       {:else}
         <p>Each generated map gets its own unique link.</p>
         <p><strong>Be careful:</strong> anyone with the link can view and edit the map.</p>
+        {#if createError}<p class="form-error" role="alert">{createError}</p>{/if}
         <button type="button" class="btn btn-primary" disabled={creating} onclick={create}>
           {creating ? "Creating…" : "Create a map"}
         </button>
@@ -377,12 +381,17 @@
   </main>
 {/if}
 
-{#if notesState.error && !notesState.missing}
+{#if notesState.outdated}
   <div class="error card" role="alert">
-    <span>{notesState.error}</span>
-    {#if notesState.outdated}
-      <button type="button" class="btn btn-primary" onclick={() => location.reload()}>Reload</button>
-    {/if}
+    <span>{OUTDATED}</span>
+    <button type="button" class="btn btn-primary" onclick={() => location.reload()}>Reload</button>
+  </div>
+{:else if notesState.syncError && notesState.mapId && !notesState.missing}
+  <div class="error card" role="alert">
+    <span>{notesState.syncError}</span>
+    <button type="button" class="btn btn-quiet" aria-label="Dismiss" onclick={() => (notesState.syncError = "")}>
+      <Icon path="M18 6 6 18M6 6l12 12" />
+    </button>
   </div>
 {/if}
 

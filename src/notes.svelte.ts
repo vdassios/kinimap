@@ -29,12 +29,12 @@ export const notesState = $state({
   verdicts: {} as Record<string, Verdict | null>,
   recentVerdicts: {} as Record<string, boolean>,
   names: {} as Record<string, string>,
-  error: "",
+  syncError: "",
   unsaved: false,
   outdated: false,
 });
 
-const OUTDATED = "The map was updated. Copy your text, then reload the page.";
+export const OUTDATED = "The map was updated. Copy your text, then reload the page.";
 
 const lastVisitKey = (mapId: string | null) => `lastVisit:${mapId}`;
 let lastVisit = Date.now();
@@ -59,7 +59,7 @@ function initMap(mapId: string | null): void {
     verdicts: {},
     recentVerdicts: {},
     names: {},
-    error: "",
+    syncError: "",
   });
 }
 
@@ -120,24 +120,21 @@ function apply(changes: Note[]): void {
   notesState.notes = [...known.values()].filter((note) => note.deleted_at === null).sort((a, b) => a.seq - b.seq);
 }
 
-interface Outcome {
-  ok: boolean;
-  current?: Note;
-}
+export type Outcome = { ok: true } | { ok: false; error: string; current?: Note };
 
-/** Runs a request and shows its error; on a version conflict, applies and returns the server's current note. */
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** Runs a request and returns its error; on a version conflict, applies and returns the server's current note. */
 async function attempt(action: () => Promise<void>): Promise<Outcome> {
   try {
     await action();
-    notesState.error = "";
     return { ok: true };
   } catch (error) {
     if (error instanceof Conflict) {
       apply([error.current]);
-      return { ok: false, current: error.current };
+      return { ok: false, error: error.message, current: error.current };
     }
-    notesState.error = error instanceof Error ? error.message : String(error);
-    return { ok: false };
+    return { ok: false, error: messageOf(error) };
   }
 }
 
@@ -168,8 +165,9 @@ function applyNames(rows: Visitor[]): void {
   for (const { id, name } of rows) notesState.names[id] = name;
 }
 
-export const refresh = () =>
-  attempt(async () => {
+/** Fetches what changed on the map; a failure shows in `syncError` until the next sync succeeds. */
+export async function refresh(): Promise<void> {
+  try {
     const savesBefore = verdictSaves;
     const [changes, verdicts, visitors] = await Promise.all([
       call<Note[]>(`/notes?since=${cursor}`),
@@ -181,7 +179,11 @@ export const refresh = () =>
     if (verdictSaves === savesBefore) applyVerdicts(verdicts);
     applyNames(visitors);
     storageSet(lastVisitKey(notesState.mapId), String(Date.now()));
-  });
+    notesState.syncError = "";
+  } catch (error) {
+    notesState.syncError = messageOf(error);
+  }
+}
 
 function noteBody(note: NoteInput, photos: Blob[]): BodyInit {
   if (!photos.length) return JSON.stringify(note);

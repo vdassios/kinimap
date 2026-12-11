@@ -8,12 +8,16 @@
 
   let name = $state("");
   let saving = $state(false);
+  let error = $state("");
 
   async function submit() {
     saving = true;
-    const { ok } = await saveName(name.trim());
+    const outcome = await saveName(name.trim());
     saving = false;
-    if (!ok) return;
+    if (!outcome.ok) {
+      error = outcome.error;
+      return;
+    }
     setSavedVisitorName(name.trim());
     ondone();
   }
@@ -29,6 +33,7 @@
     aria-label="Your name"
     {@attach (node) => node.focus()}
   />
+  {#if error}<p class="form-error" role="alert">{error}</p>{/if}
   <div class="row">
     <button type="button" class="btn btn-quiet" onclick={ondone}>Skip</button>
     <button type="submit" class="btn btn-primary" disabled={!name.trim() || saving}>
