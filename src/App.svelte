@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as L from "leaflet";
-  import { mount, unmount, untrack, type ComponentProps } from "svelte";
+  import { flushSync, mount, unmount, untrack, type ComponentProps } from "svelte";
   import { geocode } from "./geocode";
   import Icon from "./Icon.svelte";
   import Legend from "./Legend.svelte";
@@ -25,6 +25,7 @@
   let basemap = $state<Basemap>("map");
   let parcels = $state.raw<Parcel[]>([]);
   let selectedKaek = $state<string | null>(null);
+  let popupOpen = $state(false);
   let foundAt = $state.raw<L.LatLng | null>(null);
   let legendOpen = $state(matchMedia("(min-width: 640px)").matches);
   let findPlace: ((query: string) => Promise<string>) | undefined;
@@ -47,11 +48,34 @@
 
     let popup: ReturnType<typeof mount> | undefined;
     let resizeObserver: ResizeObserver | undefined;
+    function lockMap(locked: boolean) {
+      for (const handler of [leaflet.dragging, leaflet.touchZoom, leaflet.doubleClickZoom, leaflet.scrollWheelZoom, leaflet.boxZoom]) {
+        if (locked) handler.disable();
+        else handler.enable();
+      }
+      popupOpen = locked;
+    }
+    function bandBetweenOverlays(columnWidth: number) {
+      const margin = 12;
+      const area = node.getBoundingClientRect();
+      const columnLeft = area.left + (area.width - columnWidth) / 2;
+      let top = area.top;
+      let bottom = area.bottom;
+      for (const overlay of node.parentElement!.children) {
+        const box = overlay.getBoundingClientRect();
+        if (overlay === node || box.height === 0) continue;
+        if (box.right <= columnLeft || box.left >= columnLeft + columnWidth) continue;
+        if (box.top + box.height / 2 < area.top + area.height / 2) top = Math.max(top, box.bottom);
+        else bottom = Math.min(bottom, box.top);
+      }
+      return { top: top + margin, height: bottom - top - 2 * margin };
+    }
     leaflet.on("popupclose", () => {
       resizeObserver?.disconnect();
       if (popup) unmount(popup);
       popup = undefined;
       selectedKaek = null;
+      lockMap(false);
     });
     function openPopup(latlng: L.LatLng, props: Omit<ComponentProps<typeof NotePopup>, "onclose">) {
       if (popup) {
@@ -60,24 +84,26 @@
       }
       const content = document.createElement("div");
       content.addEventListener("click", (event) => event.stopPropagation());
+      if (matchMedia("(max-width: 639px)").matches) {
+        legendOpen = false;
+        flushSync();
+      }
       popup = mount(NotePopup, { target: content, props: { ...props, onclose: () => leaflet.closePopup() } });
-      const narrow = matchMedia("(max-width: 639px)").matches;
-      if (narrow) legendOpen = false;
-      const chromeHeight = narrow ? 148 : 64;
-      const leafletPopup = L.popup({
-        minWidth: 300,
-        maxWidth: 360,
-        closeOnClick: false,
-        autoPanPaddingTopLeft: [12, chromeHeight],
-        autoPanPaddingBottomRight: [12, 12],
-      })
+      const leafletPopup = L.popup({ minWidth: 300, maxWidth: 360, closeOnClick: false, autoPan: false })
         .setLatLng(latlng)
         .setContent(content)
         .openOn(leaflet);
+      lockMap(true);
+      const popupElement = leafletPopup.getElement()!;
+      const band = bandBetweenOverlays(popupElement.offsetWidth);
+      const tipHeight = popupElement.offsetHeight - content.offsetHeight;
+      content.style.setProperty("--popup-max-height", `${band.height - tipHeight}px`);
       resizeObserver = new ResizeObserver(() => {
-        const top = leafletPopup.getElement()?.getBoundingClientRect().top ?? 0;
-        const overflow = top - node.getBoundingClientRect().top - chromeHeight;
-        if (overflow < 0) leaflet.panBy([0, overflow]);
+        const box = popupElement.getBoundingClientRect();
+        const area = node.getBoundingClientRect();
+        const centerX = area.left + area.width / 2;
+        const centerY = band.top + band.height / 2;
+        leaflet.panBy([box.left + box.width / 2 - centerX, box.top + box.height / 2 - centerY]);
       });
       resizeObserver.observe(content);
       return true;
@@ -210,8 +236,8 @@
 
   <div class="controls">
     <div class="zoom card">
-      <button type="button" aria-label="Zoom in" onclick={() => map?.zoomIn()}><Icon path="M12 5v14M5 12h14" /></button>
-      <button type="button" aria-label="Zoom out" onclick={() => map?.zoomOut()}><Icon path="M5 12h14" /></button>
+      <button type="button" aria-label="Zoom in" disabled={popupOpen} onclick={() => map?.zoomIn()}><Icon path="M12 5v14M5 12h14" /></button>
+      <button type="button" aria-label="Zoom out" disabled={popupOpen} onclick={() => map?.zoomOut()}><Icon path="M5 12h14" /></button>
     </div>
     <div class="basemaps card" role="group" aria-label="Basemap">
       {#each BASEMAPS as name (name)}
@@ -281,7 +307,12 @@
   .zoom button + button {
     border-top: 1px solid var(--border);
   }
-  .zoom button:hover,
+  .zoom button:disabled {
+    color: var(--text-muted);
+    opacity: 0.45;
+    cursor: default;
+  }
+  .zoom button:hover:not(:disabled),
   .basemaps button:hover:not([aria-pressed="true"]) {
     background: var(--surface-subtle);
   }

@@ -146,6 +146,10 @@ textarea {
   color: var(--accent);
 }
 
+.leaflet-container {
+  touch-action: none;
+}
+
 .leaflet-popup-content-wrapper {
   padding: 0;
   border: 1px solid var(--border);

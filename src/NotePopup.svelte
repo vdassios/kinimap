@@ -24,6 +24,7 @@
 </script>
 
 <script lang="ts">
+  import { tick } from "svelte";
   import Icon from "./Icon.svelte";
   import { deleteNote, notesState, saveNote, saveVerdict, verdictOf, type Note } from "./notes.svelte";
   import { VERDICT_BUTTON_COLOURS } from "./theme";
@@ -57,6 +58,7 @@
   let confirmDeleteId = $state<string | null>(null);
   let deletingId = $state<string | null>(null);
   let copied = $state(false);
+  let notesList = $state<HTMLUListElement>();
 
   const live = $derived(notes.find((note) => note.id === editing?.id));
   const shown = $derived(editing && !live ? [...notes, editing] : notes);
@@ -81,7 +83,9 @@
     const { ok } = await saveNote({ id: crypto.randomUUID(), ...place, text: draft.trim(), visitor: visitorId });
     if (!ok) return;
     draft = "";
-    if (!parcel) onclose();
+    if (!parcel) return onclose();
+    await tick();
+    notesList?.lastElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
   function startEdit(note: Note) {
@@ -256,7 +260,7 @@
   {/if}
 
   {#if shown.length}
-    <ul class="notes">
+    <ul class="notes" bind:this={notesList}>
       {#each shown as note (note.id)}
         <li>
           <span class="dot" style:background={colourOf(note.visitor)}></span>
@@ -280,8 +284,14 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
+    max-height: var(--popup-max-height);
     padding: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     font-size: 13px;
+  }
+  .popup > * {
+    flex-shrink: 0;
   }
   header {
     padding-right: 28px;
@@ -433,8 +443,13 @@
   .notes {
     display: flex;
     flex-direction: column;
-    margin: 0;
-    padding: 0;
+    flex-shrink: 1;
+    min-height: 64px;
+    max-height: 260px;
+    margin: 0 -12px 0 -4px;
+    padding: 0 12px 0 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     list-style: none;
   }
   .notes li {
@@ -500,6 +515,13 @@
     background: var(--danger-subtle);
     color: var(--danger);
     font-size: 12px;
+  }
+  @media (max-width: 639px) {
+    .notes {
+      flex-shrink: 0;
+      max-height: none;
+      overflow: visible;
+    }
   }
   blockquote {
     margin: 0 0 8px;
