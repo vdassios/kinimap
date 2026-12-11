@@ -218,7 +218,9 @@ textarea {
   content: "i";
   display: block;
   width: 20px;
-  font: italic 700 12px/20px Georgia, serif;
+  font:
+    italic 700 12px/20px Georgia,
+    serif;
   text-align: center;
 }
 

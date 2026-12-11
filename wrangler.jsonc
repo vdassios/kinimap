@@ -5,20 +5,20 @@
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*"],
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "athens-map",
       "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations"
-    }
+      "migrations_dir": "migrations",
+    },
   ],
   "r2_buckets": [
     {
       "binding": "PHOTOS",
-      "bucket_name": "kinimap-photos"
-    }
-  ]
+      "bucket_name": "kinimap-photos",
+    },
+  ],
 }

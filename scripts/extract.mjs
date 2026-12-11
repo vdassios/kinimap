@@ -4,8 +4,7 @@ import booleanIntersects from "@turf/boolean-intersects";
 import buffer from "@turf/buffer";
 import { filterCandidates } from "./filter.mjs";
 
-const SERVICE =
-  "https://services-eu1.arcgis.com/40tFGWzosjaLJpmn/arcgis/rest/services/GEOTEMAXIA_LEITOURGOUN_ON_gdb/FeatureServer/0/query";
+const SERVICE = "https://services-eu1.arcgis.com/40tFGWzosjaLJpmn/arcgis/rest/services/GEOTEMAXIA_LEITOURGOUN_ON_gdb/FeatureServer/0/query";
 const AREA_FILE = "public/search-area.geojson";
 const OUT_FILE = "public/candidates.geojson";
 const RAW_DIR = "data/raw";
@@ -58,7 +57,7 @@ async function printUseCodes(envelope) {
 async function fetchCell(envelope) {
   const failures = { count: 0 };
   const features = [];
-  for (let offset = 0; ; ) {
+  for (let offset = 0; ;) {
     const page = await query(
       {
         where: "1=1",
@@ -91,7 +90,18 @@ function gridCells(region) {
     for (let col = 0; west + col * dLon < east; col++) {
       const envelope = [west + col * dLon, south + row * dLat, west + (col + 1) * dLon, south + (row + 1) * dLat];
       const [w, s, e, n] = envelope;
-      const cell = { type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] };
+      const cell = {
+        type: "Polygon",
+        coordinates: [
+          [
+            [w, s],
+            [e, s],
+            [e, n],
+            [w, n],
+            [w, s],
+          ],
+        ],
+      };
       if (booleanIntersects(cell, region)) cells.push({ id: `${row}-${col}`, envelope: envelope.map((v) => v.toFixed(7)) });
     }
   }

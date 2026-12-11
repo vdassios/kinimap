@@ -1,4 +1,16 @@
-import { API_VERSION, NAME_MAX_LENGTH, PHOTO_MAX_BYTES, PHOTOS_PER_MAP, PHOTOS_PER_NOTE, VERDICTS, type CreatedMap, type Note, type NoteInput, type ParcelVerdict, type Visitor } from "../src/note";
+import {
+  API_VERSION,
+  NAME_MAX_LENGTH,
+  PHOTO_MAX_BYTES,
+  PHOTOS_PER_MAP,
+  PHOTOS_PER_NOTE,
+  VERDICTS,
+  type CreatedMap,
+  type Note,
+  type NoteInput,
+  type ParcelVerdict,
+  type Visitor,
+} from "../src/note";
 import { stripJpegMetadata } from "./jpeg";
 
 export interface Env {
@@ -174,9 +186,7 @@ async function saveNote({ DB: db, PHOTOS: photos }: Env, mapId: string, id: stri
   const saved = await save.first<Note>();
   if (saved && count) {
     await Promise.all(
-      body.photos.map((photo, index) =>
-        photos.put(photoKey(mapId, id, index), photo, { httpMetadata: { contentType: "image/jpeg" } }),
-      ),
+      body.photos.map((photo, index) => photos.put(photoKey(mapId, id, index), photo, { httpMetadata: { contentType: "image/jpeg" } })),
     );
   }
   return answer(db, mapId, id, saved);

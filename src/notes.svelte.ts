@@ -1,5 +1,14 @@
 import { isRecent, type ParcelActivity } from "./filters";
-import { API_VERSION, PHOTOS_PER_MAP, type CreatedMap, type Note, type NoteInput, type ParcelVerdict, type Verdict, type Visitor } from "./note";
+import {
+  API_VERSION,
+  PHOTOS_PER_MAP,
+  type CreatedMap,
+  type Note,
+  type NoteInput,
+  type ParcelVerdict,
+  type Verdict,
+  type Visitor,
+} from "./note";
 import { visitorId } from "./visitor";
 
 export type { Note, Verdict };
@@ -161,7 +170,9 @@ export const deleteNote = (note: Note) =>
 export const saveVerdict = (kaek: string, verdict: Verdict | null) =>
   attempt(async () => {
     verdictSaves += 1;
-    applyVerdicts([await call<ParcelVerdict>(`/verdicts/${kaek}`, { method: "PUT", body: JSON.stringify({ verdict, visitor: visitorId }) })]);
+    applyVerdicts([
+      await call<ParcelVerdict>(`/verdicts/${kaek}`, { method: "PUT", body: JSON.stringify({ verdict, visitor: visitorId }) }),
+    ]);
   });
 
 export const saveName = (name: string) =>

@@ -59,11 +59,11 @@ Parcels touch when they intersect after a 0.5 m buffer, which absorbs small gaps
 
 The last extraction counted:
 
-| Step | Parcels |
-|------|---------|
-| Fetched, in the municipality grown by 50 m | 69,055 |
-| Commercial, at least 120 m², inside the municipality | 4,785 |
-| Candidates without a residential neighbour | 1,247 |
+| Step                                                 | Parcels |
+| ---------------------------------------------------- | ------- |
+| Fetched, in the municipality grown by 50 m           | 69,055  |
+| Commercial, at least 120 m², inside the municipality | 4,785   |
+| Candidates without a residential neighbour           | 1,247   |
 
 The fetched count matched the service's own `returnCountOnly` total for the same area.
 
