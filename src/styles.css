@@ -13,6 +13,7 @@
   --shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
   --font-ui: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Source Code Pro", ui-monospace, "SF Mono", Menlo, monospace;
+  --sheet-peek: 44px;
   color-scheme: light;
 }
 
@@ -210,5 +211,6 @@ textarea {
 @media (max-width: 639px) {
   .leaflet-control-attribution.leaflet-control {
     max-width: calc(100vw - 16px);
+    margin-bottom: calc(var(--sheet-peek) + 8px);
   }
 }

@@ -11,6 +11,54 @@
     hidden = $bindable(),
   }: { parcels: Parcel[]; basemap: Basemap; open: boolean; hidden: (Verdict | null)[] } = $props();
 
+  const MOBILE = matchMedia("(max-width: 639px)");
+  const DRAG_THRESHOLD = 6;
+  const FLICK_VELOCITY = 0.4;
+
+  let sheet: HTMLElement;
+  let header: HTMLElement;
+  let dragOffset = $state<number | null>(null);
+  let gesture: { pointerId: number; startY: number; base: number; closed: number; y: number; time: number; velocity: number } | null =
+    null;
+  let dragged = false;
+
+  function startGesture(event: PointerEvent) {
+    if (!MOBILE.matches || !event.isPrimary) return;
+    const closed = sheet.offsetHeight - header.offsetHeight;
+    gesture = { pointerId: event.pointerId, startY: event.clientY, base: open ? 0 : closed, closed, y: event.clientY, time: event.timeStamp, velocity: 0 };
+    dragged = false;
+  }
+
+  function moveGesture(event: PointerEvent) {
+    if (!gesture || event.pointerId !== gesture.pointerId) return;
+    const distance = event.clientY - gesture.startY;
+    if (!dragged) {
+      if (Math.abs(distance) < DRAG_THRESHOLD) return;
+      dragged = true;
+      sheet.setPointerCapture(event.pointerId);
+    }
+    gesture.velocity = (event.clientY - gesture.y) / Math.max(1, event.timeStamp - gesture.time);
+    gesture.y = event.clientY;
+    gesture.time = event.timeStamp;
+    dragOffset = Math.min(gesture.closed, Math.max(0, gesture.base + distance));
+  }
+
+  function endGesture(event: PointerEvent) {
+    if (!gesture || event.pointerId !== gesture.pointerId) return;
+    if (dragOffset !== null && event.type === "pointerup") {
+      open = Math.abs(gesture.velocity) > FLICK_VELOCITY ? gesture.velocity < 0 : dragOffset < gesture.closed / 2;
+    }
+    gesture = null;
+    dragOffset = null;
+  }
+
+  function swallowClickAfterDrag(event: MouseEvent) {
+    if (!dragged) return;
+    dragged = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }
+
   function toggle(verdict: Verdict | null) {
     hidden = hidden.includes(verdict) ? hidden.filter((other) => other !== verdict) : [...hidden, verdict];
   }
@@ -29,12 +77,24 @@
   });
 </script>
 
-<section class="legend card" class:open aria-label="Legend">
-  <button type="button" class="legend-toggle" aria-expanded={open} onclick={() => (open = !open)}>
+<section
+  class="legend card"
+  class:open
+  class:dragging={dragOffset !== null}
+  aria-label="Legend"
+  bind:this={sheet}
+  style:transform={dragOffset === null ? undefined : `translateY(${dragOffset}px)`}
+  onpointerdown={startGesture}
+  onpointermove={moveGesture}
+  onpointerup={endGesture}
+  onpointercancel={endGesture}
+  onclickcapture={swallowClickAfterDrag}
+>
+  <button type="button" class="legend-toggle" aria-expanded={open} bind:this={header} onclick={() => (open = !open)}>
     Legend
     <span class="chevron" class:open><Icon path="m6 15 6-6 6 6" size={14} /></span>
   </button>
-  {#if open}
+  <div class="body" inert={!open}>
     <ul>
       {#each LEGEND as { verdict, label } (label)}
         {@const style = verdictStyle(verdict, basemap)}
@@ -74,7 +134,7 @@
         <span class="count mono">{notesState.notes.length}</span>
       </li>
     </ul>
-  {/if}
+  </div>
 </section>
 
 <style>
@@ -166,9 +226,56 @@
     font-size: 12.5px;
     color: var(--text-muted);
   }
+  @media (min-width: 640px) {
+    .legend:not(.open) .body {
+      display: none;
+    }
+  }
   @media (max-width: 639px) {
     .legend {
-      bottom: 56px;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      border-bottom: 0;
+      border-radius: 16px 16px 0 0;
+      transform: translateY(calc(100% - var(--sheet-peek)));
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+      touch-action: none;
+      user-select: none;
+    }
+    .legend.open {
+      min-width: 0;
+      transform: none;
+    }
+    .legend.dragging {
+      transition: none;
+    }
+    .legend-toggle {
+      position: relative;
+      height: var(--sheet-peek);
+      padding-top: 8px;
+    }
+    .chevron {
+      display: none;
+    }
+    .legend-toggle::before {
+      content: "";
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      width: 36px;
+      height: 4px;
+      margin-left: -18px;
+      border-radius: 2px;
+      background: var(--border);
+    }
+    ul {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 24px;
+    }
+    li:last-child {
+      grid-column: 1 / -1;
     }
   }
 </style>
