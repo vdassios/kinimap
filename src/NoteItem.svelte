@@ -17,6 +17,7 @@
   const base = $derived(editing?.id === note.id ? editing : null);
 
   let editingSeq = $state(0);
+  let savingEdit = $state(false);
   let confirming = $state(false);
   let deleting = $state(false);
   let staleDelete = $state(false);
@@ -41,7 +42,9 @@
   }
 
   async function saveEdit(base: Note) {
+    savingEdit = true;
     const outcome = await saveNote({ ...base, text: editText.trim(), visitor: visitorId, seq: editingSeq });
+    savingEdit = false;
     show(outcome);
     if (outcome.ok) editing = null;
     else if (outcome.current) editingSeq = outcome.current.seq;
@@ -87,10 +90,13 @@
     {/if}
     <textarea class="field" bind:value={editText} rows="3" aria-label="Edit note"></textarea>
     <div class="row">
-      <button type="button" class="btn btn-quiet" onclick={() => (editing = null)}>Cancel</button>
+      <button type="button" class="btn btn-quiet" disabled={savingEdit} onclick={() => (editing = null)}>Cancel</button>
       {#if live}
-        <button type="button" class="btn btn-primary" onclick={() => saveEdit(base)} disabled={!editText.trim() && !base.photos}
-          >Save</button
+        <button
+          type="button"
+          class="btn btn-primary"
+          onclick={() => saveEdit(base)}
+          disabled={savingEdit || (!editText.trim() && !base.photos)}>{savingEdit ? "Saving…" : "Save"}</button
         >
       {/if}
     </div>

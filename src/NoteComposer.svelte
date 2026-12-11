@@ -18,6 +18,7 @@
   let { place, draft = $bindable(), pending = $bindable(), onview, onadded }: Props = $props();
 
   let pendingUrls = $state.raw<string[]>([]);
+  let preparing = $state(false);
   let adding = $state(false);
   let error = $state("");
 
@@ -34,6 +35,7 @@
     const files = [...(input.files ?? [])];
     input.value = "";
     error = "";
+    preparing = true;
     try {
       for (const file of files) {
         if (pending.length >= PHOTOS_PER_NOTE) {
@@ -44,6 +46,8 @@
       }
     } catch (failure) {
       error = failure instanceof Error ? failure.message : String(failure);
+    } finally {
+      preparing = false;
     }
   }
 
@@ -51,8 +55,11 @@
     adding = true;
     const outcome = await saveNote({ id: crypto.randomUUID(), ...place, text: draft.trim(), visitor: visitorId }, pending);
     adding = false;
-    error = outcome.ok || outcome.current ? "" : outcome.error;
-    if (!outcome.ok) return;
+    if (!outcome.ok) {
+      error = outcome.current ? "Couldn't add the note. Add it again." : outcome.error;
+      return;
+    }
+    error = "";
     draft = "";
     pending = [];
     onadded();
@@ -68,7 +75,7 @@
       multiple={!capture}
       {capture}
       aria-label={label}
-      disabled={pending.length >= PHOTOS_PER_NOTE}
+      disabled={preparing || adding || pending.length >= PHOTOS_PER_NOTE}
       onchange={pickPhotos}
     />
   </label>
@@ -86,8 +93,8 @@
   <div class="row">
     {@render photoPicker("Attach photos", IMAGE)}
     {@render photoPicker("Take a photo", CAMERA, "environment")}
-    <button type="button" class="btn btn-primary add" onclick={add} disabled={adding || (!draft.trim() && !pending.length)}>
-      {adding ? "Adding…" : "Add note"}
+    <button type="button" class="btn btn-primary add" onclick={add} disabled={preparing || adding || (!draft.trim() && !pending.length)}>
+      {adding ? "Adding…" : preparing ? "Preparing photos…" : "Add note"}
     </button>
   </div>
   {#if error}
