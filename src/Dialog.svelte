@@ -1,33 +1,53 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { title, onsubmit, children }: { title: string; onsubmit: () => void; children: Snippet } = $props();
+  let {
+    title,
+    onsubmit,
+    oncancel,
+    children,
+  }: { title: string; onsubmit: () => void; oncancel?: () => void; children: Snippet } = $props();
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
     onsubmit();
   }
+
+  function cancel(event: Event) {
+    event.preventDefault();
+    oncancel?.();
+  }
+
+  function closeOutsideCard(event: MouseEvent & { currentTarget: HTMLDialogElement }) {
+    if (event.target === event.currentTarget) oncancel?.();
+  }
+
+  function reopen(event: Event & { currentTarget: HTMLDialogElement }) {
+    if (event.currentTarget.isConnected) event.currentTarget.showModal();
+  }
 </script>
 
-<div class="backdrop">
+<dialog {@attach (dialog) => dialog.showModal()} oncancel={cancel} onclick={closeOutsideCard} onclose={reopen}>
   <form class="card" onsubmit={submit}>
     <h1>{title}</h1>
     {@render children()}
   </form>
-</div>
+</dialog>
 
 <style>
-  .backdrop {
-    position: absolute;
-    inset: 0;
-    z-index: 1001;
-    display: grid;
-    place-items: center;
-    padding: 24px;
+  dialog {
+    width: min(380px, calc(100% - 48px));
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    overflow: visible;
+  }
+  dialog::backdrop {
     background: rgba(20, 23, 26, 0.35);
   }
   form {
-    width: min(380px, 100%);
     padding: 24px;
   }
   h1 {

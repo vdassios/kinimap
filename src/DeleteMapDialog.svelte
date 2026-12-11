@@ -15,7 +15,7 @@
   }
 </script>
 
-<Dialog title="Delete this map?" onsubmit={submit}>
+<Dialog title="Delete this map?" onsubmit={submit} {oncancel}>
   <p>This deletes the map with all its notes and verdicts, for everyone, and can't be undone.</p>
   {#if error}<p class="form-error" role="alert">{error}</p>{/if}
   <div class="row">
