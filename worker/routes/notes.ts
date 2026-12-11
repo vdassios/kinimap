@@ -1,8 +1,8 @@
 import { PHOTOS_PER_MAP, type Note, type NoteInput } from "../../shared/protocol";
 import type { Env } from "../env";
 import { json, text } from "../http";
-import { deleteNotePhotos, putNotePhotos } from "../photos";
-import { parseNoteRequest } from "../validation";
+import { deleteNotePhotos, getPhotoResponse, putNotePhotos } from "../photos";
+import { parseNoteRequest, parsePhotoIndex, parseSeq, parseSince } from "../validation";
 
 const nextSeq = (mapParam: string) => `(SELECT COALESCE(MAX(seq), 0) + 1 FROM notes WHERE map_id = ${mapParam})`;
 
@@ -15,7 +15,9 @@ async function photosOnMap(db: D1Database, mapId: string): Promise<number> {
 }
 
 /** Returns notes changed after the `since` sequence number, oldest first; a first load skips deleted notes. */
-export async function listNotes(db: D1Database, mapId: string, since: number): Promise<Response> {
+export async function listNotes(db: D1Database, mapId: string, sinceParam: string | null): Promise<Response> {
+  const since = parseSince(sinceParam);
+  if (since === null) return text("Bad since", 400);
   const { results } = await db
     .prepare("SELECT * FROM notes WHERE map_id = ?2 AND seq > ?1 AND (?1 > 0 OR deleted_at IS NULL) ORDER BY seq")
     .bind(since, mapId)
@@ -38,7 +40,7 @@ function editNote(db: D1Database, mapId: string, note: NoteInput, now: number): 
       `UPDATE notes SET text = ?1, visitor = ?2, updated_at = ?3, seq = ${nextSeq("?5")}
        WHERE id = ?4 AND map_id = ?5 AND seq = ?6 AND deleted_at IS NULL AND (photos > 0 OR ?7 <> '') RETURNING *`,
     )
-    .bind(note.text, note.visitor, now, note.id, mapId, note.seq, note.text.trim());
+    .bind(note.text, note.visitor, now, note.id, mapId, note.seq, note.text);
 }
 
 /** Answers with the changed row; if nothing changed, with 409 and the current row, or 404 when there is none. */
@@ -65,8 +67,9 @@ export async function saveNote({ DB: db, PHOTOS: photos }: Env, mapId: string, i
 }
 
 /** Deletes a note, and its photos, only if it still has the `seq` the deleting visitor saw. */
-export async function deleteNote({ DB: db, PHOTOS: photos }: Env, mapId: string, id: string, seq: number): Promise<Response> {
-  if (!Number.isInteger(seq) || seq < 1) return text("Bad version", 400);
+export async function deleteNote({ DB: db, PHOTOS: photos }: Env, mapId: string, id: string, seqParam: string | null): Promise<Response> {
+  const seq = parseSeq(seqParam);
+  if (seq === null) return text("Bad version", 400);
   const now = Date.now();
   const deleted = await db
     .prepare(
@@ -77,4 +80,9 @@ export async function deleteNote({ DB: db, PHOTOS: photos }: Env, mapId: string,
     .first<Note>();
   if (deleted?.photos) await deleteNotePhotos(photos, mapId, id, deleted.photos);
   return answer(db, mapId, id, deleted);
+}
+
+export async function getPhoto(photos: R2Bucket, mapId: string, noteId: string, indexParam: string): Promise<Response> {
+  const index = parsePhotoIndex(indexParam);
+  return index === null ? text("Bad photo", 400) : getPhotoResponse(photos, mapId, noteId, index);
 }

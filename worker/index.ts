@@ -1,9 +1,8 @@
 import { API_VERSION, ENTITY_ID_RE, MAP_ID_RE } from "../shared/protocol";
 import type { Env } from "./env";
-import { text } from "./http";
-import { getPhotoResponse } from "./photos";
+import { HttpError, text } from "./http";
 import { createMap, deleteMap } from "./routes/maps";
-import { deleteNote, listNotes, saveNote } from "./routes/notes";
+import { deleteNote, getPhoto, listNotes, saveNote } from "./routes/notes";
 import { listVerdicts, saveVerdict } from "./routes/verdicts";
 import { listVisitors, saveVisitor } from "./routes/visitors";
 
@@ -28,18 +27,18 @@ const ROUTES: Route[] = [
   { path: /^\/api\/map$/, methods: { DELETE: ({ env, mapId, request }) => deleteMap(env, mapId, request) } },
   {
     path: /^\/api\/notes$/,
-    methods: { GET: ({ env, mapId, url }) => listNotes(env.DB, mapId, Number(url.searchParams.get("since")) || 0) },
+    methods: { GET: ({ env, mapId, url }) => listNotes(env.DB, mapId, url.searchParams.get("since")) },
   },
   {
     path: new RegExp(`^/api/notes/(${ID})$`),
     methods: {
       PUT: ({ env, mapId, params: [id], request }) => saveNote(env, mapId, id, request),
-      DELETE: ({ env, mapId, params: [id], url }) => deleteNote(env, mapId, id, Number(url.searchParams.get("seq"))),
+      DELETE: ({ env, mapId, params: [id], url }) => deleteNote(env, mapId, id, url.searchParams.get("seq")),
     },
   },
   {
-    path: new RegExp(`^/api/notes/(${ID})/photos/(\\d)$`),
-    methods: { GET: ({ env, mapId, params: [id, index] }) => getPhotoResponse(env.PHOTOS, mapId, id, Number(index)) },
+    path: new RegExp(`^/api/notes/(${ID})/photos/(\\d+)$`),
+    methods: { GET: ({ env, mapId, params: [id, index] }) => getPhoto(env.PHOTOS, mapId, id, index) },
   },
   { path: /^\/api\/verdicts$/, methods: { GET: ({ env, mapId }) => listVerdicts(env.DB, mapId) } },
   {
@@ -69,9 +68,15 @@ async function handle(request: Request, env: Env): Promise<Response> {
   return handler({ request, env, url, mapId, params });
 }
 
+function errorResponse(error: unknown): Response {
+  if (error instanceof HttpError) return text(error.message, error.status);
+  console.error(error);
+  return text("Internal Server Error", 500);
+}
+
 export default {
   async fetch(request, env) {
-    const response = await handle(request, env);
+    const response = await handle(request, env).catch(errorResponse);
     if (!response.headers.has("Cache-Control")) response.headers.set("Cache-Control", "no-store");
     return response;
   },

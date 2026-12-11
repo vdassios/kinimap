@@ -2,6 +2,7 @@ import type { CreatedMap } from "../../shared/protocol";
 import type { Env } from "../env";
 import { json, text } from "../http";
 import { deleteMapPhotos } from "../photos";
+import { parseJsonBody, parseToken } from "../validation";
 
 function toHex(bytes: ArrayBuffer | Uint8Array): string {
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -24,12 +25,11 @@ export async function createMap(db: D1Database): Promise<Response> {
 
 /** Deletes a map, and through foreign keys its notes, verdicts, and visitors, when the token matches. */
 export async function deleteMap({ DB: db, PHOTOS: photos }: Env, mapId: string, request: Request): Promise<Response> {
-  const body = await request.json().catch(() => null);
-  const token = (body as { token?: unknown } | null)?.token;
-  if (typeof token !== "string") return text("Bad token", 400);
+  const token = parseToken(await parseJsonBody(request));
+  if (!token) return text("Bad token", 400);
   const deleted = await db
     .prepare("DELETE FROM maps WHERE id = ? AND token_hash = ? RETURNING id")
-    .bind(mapId, await sha256(token.trim()))
+    .bind(mapId, await sha256(token))
     .first<{ id: string }>();
   if (!deleted) return text("Wrong token", 403);
   await deleteMapPhotos(photos, mapId);
