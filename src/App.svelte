@@ -7,7 +7,7 @@
   import DeleteMapDialog from "./DeleteMapDialog.svelte";
   import NamePrompt from "./NamePrompt.svelte";
   import NotePopup, { type Parcel } from "./NotePopup.svelte";
-  import { createMap as createMapInstance, notesState, refresh, verdictOf } from "./notes.svelte";
+  import { createMap as createMapInstance, notesState, refresh, verdictOf, type Verdict } from "./notes.svelte";
   import Search from "./Search.svelte";
   import {
     BASEMAPS,
@@ -31,6 +31,7 @@
   let popupOpen = $state(false);
   let foundAt = $state.raw<L.LatLng | null>(null);
   let legendOpen = $state(matchMedia("(min-width: 640px)").matches);
+  let hiddenVerdicts = $state<(Verdict | null)[]>([]);
   let askName = $state(!localStorage.getItem("nameAsked"));
   let confirmDelete = $state(false);
   let creating = $state(false);
@@ -168,7 +169,13 @@
         parcels = data.features.map((feature) => feature.properties);
       });
     $effect(() => {
-      if (parcels.length) candidates.setStyle(parcelStyle);
+      if (!parcels.length) return;
+      candidates.setStyle(parcelStyle);
+      candidates.eachLayer((layer) => {
+        const parcel = (layer as L.Polygon<Parcel>).feature!.properties;
+        if (hiddenVerdicts.includes(verdictOf(parcel))) leaflet.removeLayer(layer);
+        else leaflet.addLayer(layer);
+      });
     });
 
     const markers = L.layerGroup().addTo(leaflet);
@@ -270,7 +277,7 @@
     </div>
   </div>
 
-  <Legend {parcels} {basemap} bind:open={legendOpen} />
+  <Legend {parcels} {basemap} bind:open={legendOpen} bind:hidden={hiddenVerdicts} />
 
   {#if notesState.deletionToken}
     <TokenDialog token={notesState.deletionToken} ondone={() => (notesState.deletionToken = "")} />

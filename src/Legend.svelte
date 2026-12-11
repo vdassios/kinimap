@@ -4,7 +4,16 @@
   import { notesState, verdictOf, type Verdict } from "./notes.svelte";
   import { verdictStyle, type Basemap } from "./theme";
 
-  let { parcels, basemap, open = $bindable() }: { parcels: Parcel[]; basemap: Basemap; open: boolean } = $props();
+  let {
+    parcels,
+    basemap,
+    open = $bindable(),
+    hidden = $bindable(),
+  }: { parcels: Parcel[]; basemap: Basemap; open: boolean; hidden: (Verdict | null)[] } = $props();
+
+  function toggle(verdict: Verdict | null) {
+    hidden = hidden.includes(verdict) ? hidden.filter((other) => other !== verdict) : [...hidden, verdict];
+  }
 
   const LEGEND: { verdict: Verdict | null; label: string }[] = [
     { verdict: null, label: "Unreviewed" },
@@ -29,23 +38,32 @@
     <ul>
       {#each LEGEND as { verdict, label } (label)}
         {@const style = verdictStyle(verdict, basemap)}
+        {@const shown = !hidden.includes(verdict)}
         <li>
-          <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
-            <rect
-              x="1"
-              y="1"
-              width="20"
-              height="12"
-              rx="2"
-              stroke={style.color}
-              stroke-width="2"
-              stroke-dasharray={style.dashArray}
-              fill={style.fillColor}
-              fill-opacity={style.fillOpacity}
-            />
-          </svg>
-          <span>{label}</span>
-          <span class="count mono">{counts[verdict ?? "unreviewed"]}</span>
+          <button
+            type="button"
+            class="filter"
+            aria-pressed={shown}
+            title={shown ? `Hide ${label}` : `Show ${label}`}
+            onclick={() => toggle(verdict)}
+          >
+            <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
+              <rect
+                x="1"
+                y="1"
+                width="20"
+                height="12"
+                rx="2"
+                stroke={style.color}
+                stroke-width="2"
+                stroke-dasharray={style.dashArray}
+                fill={style.fillColor}
+                fill-opacity={style.fillOpacity}
+              />
+            </svg>
+            <span>{label}</span>
+            <span class="count mono">{counts[verdict ?? "unreviewed"]}</span>
+          </button>
         </li>
       {/each}
       <li>
@@ -112,6 +130,35 @@
   }
   li svg {
     flex: none;
+  }
+  .filter {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: calc(100% + 12px);
+    height: 100%;
+    margin: 0 -6px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .filter:hover {
+    background: var(--surface-subtle);
+  }
+  .filter:focus-visible {
+    outline-offset: -2px;
+  }
+  .filter[aria-pressed="false"] svg,
+  .filter[aria-pressed="false"] span {
+    opacity: 0.4;
+  }
+  .filter[aria-pressed="false"] span:not(.count) {
+    text-decoration: line-through;
   }
   .count {
     margin-left: auto;
