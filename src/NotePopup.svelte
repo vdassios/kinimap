@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import * as L from "leaflet";
   import { VERDICTS, type Verdict } from "./note";
 
   export interface Parcel {
@@ -13,7 +14,11 @@
     neighbour_count: number;
     neighbour_uses: string[];
     no_use_neighbour_count: number;
-    link: string;
+  }
+
+  function ktimatologioLink({ lat, lng }: { lat: number; lng: number }) {
+    const { x, y } = L.CRS.EPSG3857.project(L.latLng(lat, lng));
+    return `https://maps.ktimatologio.gr/?locale=el#widget_6=center:${x.toFixed(2)}%2C${y.toFixed(2)}%2C102100,level:20`;
   }
 
   const VERDICT_ICONS: Record<Verdict, string> = {
@@ -133,7 +138,14 @@
           <span class="copy"><Icon path="M8 8h12v12H8zM16 8V4H4v12h4" size={13} stroke={2.25} /></span>
         {/if}
       </button>
-      <a class="pill" href={parcel.link} target="_blank" rel="noopener noreferrer" title="Άνοιγμα στο Κτηματολόγιο">
+      <a
+        class="pill"
+        href={latlng && ktimatologioLink(latlng)}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Opens the Ktimatologio map on this parcel and copies its KAEK"
+        onclick={() => copyKaek(parcel.kaek)}
+      >
         Κτηματολόγιο ↗
       </a>
     </div>

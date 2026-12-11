@@ -152,7 +152,7 @@
       onEachFeature: (feature, layer) => {
         const path = layer as L.Path;
         path.on("click", (event) => {
-          if (openPopup(event.latlng, { parcel: feature.properties })) {
+          if (openPopup(event.latlng, { parcel: feature.properties, latlng: event.latlng })) {
             selectedKaek = feature.properties.kaek;
             path.bringToFront();
           }

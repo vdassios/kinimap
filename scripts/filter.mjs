@@ -41,7 +41,6 @@ export function filterCandidates(parcels, area) {
         neighbour_count: neighbours.length,
         neighbour_uses: [...new Set(neighbours.map((n) => n.properties.DESCR).filter(Boolean))],
         no_use_neighbour_count: neighbours.filter((n) => !n.properties.DESCR).length,
-        link: p.LINK,
       },
     });
   }

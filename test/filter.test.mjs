@@ -17,7 +17,7 @@ function parcel(kaek, [code, descr], area, x, y, w = 15, h = 15) {
   const lat = (m) => LAT0 + m / M_PER_DEG_LAT;
   return {
     type: "Feature",
-    properties: { KAEK: kaek, DESCR: descr, MAIN_USE: code, AREA: area, PERIMETER: 60, LINK: kaek },
+    properties: { KAEK: kaek, DESCR: descr, MAIN_USE: code, AREA: area, PERIMETER: 60 },
     geometry: {
       type: "Polygon",
       coordinates: [
