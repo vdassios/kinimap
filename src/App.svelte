@@ -216,6 +216,9 @@
       if (/^\d{12}$/.test(kaek)) {
         const parcel = candidates.getLayers().find((layer) => (layer as L.Polygon).feature?.properties.kaek === kaek);
         if (!parcel) return `No candidate parcel has KAEK ${kaek}.`;
+        const verdict = verdictOf((parcel as L.Polygon<Parcel>).feature!.properties);
+        hiddenVerdicts = hiddenVerdicts.filter((hidden) => hidden !== verdict);
+        flushSync();
         const bounds = (parcel as L.Polygon).getBounds();
         leaflet.fitBounds(bounds, { maxZoom: 19, animate: false });
         leaflet.closePopup();
