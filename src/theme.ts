@@ -7,19 +7,17 @@ export type Basemap = (typeof BASEMAPS)[number];
 
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 
+const CARTO_KEY = ["localhost", "127.0.0.1"].includes(location.hostname)
+  ? "cb1_5olw_1_9465ee205e2ea7776f4e10a5"
+  : "cb1_5olw_2_b142e8692c99ad623b46fcc9";
+
+const CARTO_ATTRIBUTION = "&copy; OpenStreetMap contributors &copy; CARTO";
+
 export const TILES: Record<Basemap, { url: string; options: TileLayerOptions }[]> = {
   map: [
     {
-      url: `${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`,
-      options: { maxZoom: 16, attribution: "Map &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors" },
-    },
-    {
-      url: `${ESRI}/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`,
-      options: { maxZoom: 16 },
-    },
-    {
-      url: `${ESRI}/World_Street_Map/MapServer/tile/{z}/{y}/{x}`,
-      options: { minZoom: 17, maxZoom: 21, maxNativeZoom: 19 },
+      url: `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
+      options: { subdomains: "abcd", maxZoom: 21, maxNativeZoom: 18, attribution: CARTO_ATTRIBUTION },
     },
   ],
   satellite: [

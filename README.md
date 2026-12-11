@@ -49,6 +49,17 @@ pnpm extract
 
 It writes `public/candidates.geojson` and prints the use codes and the counts above. The service has a shared rate limit, so the script sends one request every 2 seconds and waits 60 seconds after an error. A full run takes an hour or more. Each finished grid cell is cached in `data/raw/`, so a rerun resumes where it stopped and, once all cells are cached, sends only two small queries. To fetch fresh data, delete `data/raw/` first.
 
+## Map tiles
+
+The street map is CARTO's Positron, and the satellite view is Esri's World Imagery with its World Transportation streets on top. Esri needs no key. CARTO needs an API key, and `src/theme.ts` holds two of them:
+
+- On `localhost` or `127.0.0.1`, the page uses the development key.
+- Anywhere else, it uses the production key.
+
+Each key works only from the hosts listed for it in your CARTO account. The production key allows `kinimap.va-da.workers.dev`. To serve the map from another address, add that host to the production key first, or the street map shows no tiles there.
+
+CARTO serves raster tiles up to zoom 18, so at closer zooms the street map shows enlarged zoom-18 tiles.
+
 ## Develop
 
 You need Node and pnpm.
