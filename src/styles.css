@@ -208,6 +208,24 @@ textarea {
   color: var(--text-muted);
 }
 
+.leaflet-control-attribution:not(:hover, :focus-within) {
+  padding: 0;
+  border-radius: 50%;
+  font-size: 0;
+}
+
+.leaflet-control-attribution:not(:hover, :focus-within)::before {
+  content: "i";
+  display: block;
+  width: 20px;
+  font: italic 700 12px/20px Georgia, serif;
+  text-align: center;
+}
+
+.leaflet-control-attribution:not(:hover, :focus-within) .leaflet-attribution-flag {
+  display: none;
+}
+
 @media (max-width: 639px) {
   .leaflet-control-attribution.leaflet-control {
     max-width: calc(100vw - 16px);
