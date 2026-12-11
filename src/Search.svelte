@@ -110,6 +110,11 @@
       transform: rotate(360deg);
     }
   }
+  @media (max-width: 639px) {
+    .search {
+      width: calc(100vw - 140px);
+    }
+  }
   .search-message {
     display: inline-block;
     margin: 6px 0 0;

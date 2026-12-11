@@ -286,7 +286,7 @@
         </button>
       {/each}
     </div>
-    <div class="icon-buttons card">
+    <div class="icon-buttons card delete-map">
       <button type="button" aria-label="Delete map" title="Delete map" onclick={() => (confirmDelete = true)}>
         <Icon path="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
       </button>
@@ -449,6 +449,11 @@
     margin-top: 20px;
   }
   @media (max-width: 639px) {
+    .delete-map {
+      position: absolute;
+      top: 0;
+      right: 50px;
+    }
     .error {
       top: auto;
       bottom: 104px;
