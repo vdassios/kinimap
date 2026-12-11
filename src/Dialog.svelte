@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { modal } from "./modal";
 
   let {
     title,
@@ -12,22 +13,9 @@
     event.preventDefault();
     onsubmit();
   }
-
-  function cancel(event: Event) {
-    event.preventDefault();
-    oncancel?.();
-  }
-
-  function closeOutsideCard(event: MouseEvent & { currentTarget: HTMLDialogElement }) {
-    if (event.target === event.currentTarget) oncancel?.();
-  }
-
-  function reopen(event: Event & { currentTarget: HTMLDialogElement }) {
-    if (event.currentTarget.isConnected) event.currentTarget.showModal();
-  }
 </script>
 
-<dialog {@attach (dialog) => dialog.showModal()} oncancel={cancel} onclick={closeOutsideCard} onclose={reopen}>
+<dialog {@attach modal(() => oncancel?.())}>
   <form class="card" onsubmit={submit}>
     <h1>{title}</h1>
     {@render children()}
