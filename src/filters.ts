@@ -10,16 +10,28 @@ export interface ParcelFilters {
   area: number | null;
   noted: boolean;
   singleProperty: boolean;
+  recent: boolean;
 }
 
-export const NO_FILTERS: ParcelFilters = { area: null, noted: false, singleProperty: false };
+export const NO_FILTERS: ParcelFilters = { area: null, noted: false, singleProperty: false, recent: false };
 
-/** Returns whether a parcel passes every active filter; notedKaeks holds the KAEKs that have notes. */
-export function passes(parcel: Parcel, filters: ParcelFilters, notedKaeks: Set<string | null>): boolean {
+export interface ParcelActivity {
+  noted: Set<string | null>;
+  recent: Set<string | null>;
+}
+
+/** Returns whether another visitor made a change after `since`. */
+export function isRecent(change: { updated_at: number | null; visitor: string | null }, since: number, visitor: string): boolean {
+  return change.updated_at !== null && change.updated_at > since && change.visitor !== visitor;
+}
+
+/** Returns whether a parcel passes every active filter; activity holds the KAEKs with notes and with recent changes. */
+export function passes(parcel: Parcel, filters: ParcelFilters, activity: ParcelActivity): boolean {
   const range = filters.area === null ? null : AREA_RANGES[filters.area];
   return (
     (!range || (parcel.area_m2 >= range.min && parcel.area_m2 < range.max)) &&
-    (!filters.noted || notedKaeks.has(parcel.kaek)) &&
-    (!filters.singleProperty || (parcel.prop_hor === 0 && parcel.prop_vert === 0))
+    (!filters.noted || activity.noted.has(parcel.kaek)) &&
+    (!filters.singleProperty || (parcel.prop_hor === 0 && parcel.prop_vert === 0)) &&
+    (!filters.recent || activity.recent.has(parcel.kaek))
   );
 }

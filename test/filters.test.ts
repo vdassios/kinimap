@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NO_FILTERS, passes } from "../src/filters";
+import { isRecent, NO_FILTERS, passes } from "../src/filters";
 import type { Parcel } from "../src/NotePopup.svelte";
 
 function parcel(kaek: string, area_m2: number, prop_hor = 0, prop_vert = 0): Parcel {
@@ -18,8 +18,8 @@ function parcel(kaek: string, area_m2: number, prop_hor = 0, prop_vert = 0): Par
   };
 }
 
-const kept = (parcels: Parcel[], filters = NO_FILTERS, noted = new Set<string | null>()) =>
-  parcels.filter((each) => passes(each, filters, noted)).map((each) => each.kaek);
+const kept = (parcels: Parcel[], filters = NO_FILTERS, noted: (string | null)[] = [], recent: (string | null)[] = []) =>
+  parcels.filter((each) => passes(each, filters, { noted: new Set(noted), recent: new Set(recent) })).map((each) => each.kaek);
 
 describe("passes", () => {
   it("puts a parcel on a range boundary in the range that starts there", () => {
@@ -31,8 +31,19 @@ describe("passes", () => {
 
   it("keeps only parcels that match every active filter", () => {
     const parcels = [parcel("a", 400), parcel("b", 400, 3), parcel("c", 400, 0, 2), parcel("d", 150)];
-    const filters = { area: 1, noted: true, singleProperty: true };
-    expect(kept(parcels, filters, new Set(["a", "b", "c", "d"]))).toEqual(["a"]);
-    expect(kept(parcels, filters, new Set(["b"]))).toEqual([]);
+    const filters = { area: 1, noted: true, singleProperty: true, recent: true };
+    const all = ["a", "b", "c", "d"];
+    expect(kept(parcels, filters, all, all)).toEqual(["a"]);
+    expect(kept(parcels, filters, ["b"], all)).toEqual([]);
+    expect(kept(parcels, filters, all, ["b"])).toEqual([]);
+  });
+});
+
+describe("isRecent", () => {
+  it("counts only changes by other visitors after the last visit", () => {
+    expect(isRecent({ updated_at: 2000, visitor: "other" }, 1000, "me")).toBe(true);
+    expect(isRecent({ updated_at: 2000, visitor: "me" }, 1000, "me")).toBe(false);
+    expect(isRecent({ updated_at: 1000, visitor: "other" }, 1000, "me")).toBe(false);
+    expect(isRecent({ updated_at: null, visitor: null }, 1000, "me")).toBe(false);
   });
 });

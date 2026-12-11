@@ -117,21 +117,27 @@ async function deleteNote(db: D1Database, mapId: string, id: string, seq: number
 }
 
 async function listVerdicts(db: D1Database, mapId: string): Promise<Response> {
-  const { results } = await db.prepare("SELECT kaek, verdict FROM verdicts WHERE map_id = ?").bind(mapId).all<ParcelVerdict>();
+  const { results } = await db
+    .prepare("SELECT kaek, verdict, updated_at, visitor FROM verdicts WHERE map_id = ?")
+    .bind(mapId)
+    .all<ParcelVerdict>();
   return Response.json(results);
 }
 
-/** Sets a parcel's verdict, or clears it with `null`; the last save wins. */
+/** Sets a parcel's verdict, or clears it with `null`, and records who changed it when; the last save wins. */
 async function saveVerdict(db: D1Database, mapId: string, kaek: string, request: Request): Promise<Response> {
   const body = await request.json().catch(() => null);
-  const verdict = (body as Partial<ParcelVerdict> | null)?.verdict;
+  const { verdict, visitor } = (body as Partial<ParcelVerdict> | null) ?? {};
   if (verdict !== null && !VERDICTS.includes(verdict as never)) return new Response("Bad verdict", { status: 400 });
+  if (typeof visitor !== "string") return new Response("Bad visitor", { status: 400 });
   const saved = await db
     .prepare(
-      `INSERT INTO verdicts (map_id, kaek, verdict) VALUES (?, ?, ?)
-       ON CONFLICT (map_id, kaek) DO UPDATE SET verdict = excluded.verdict RETURNING kaek, verdict`,
+      `INSERT INTO verdicts (map_id, kaek, verdict, updated_at, visitor) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (map_id, kaek) DO UPDATE SET
+         verdict = excluded.verdict, updated_at = excluded.updated_at, visitor = excluded.visitor
+       RETURNING kaek, verdict, updated_at, visitor`,
     )
-    .bind(mapId, kaek, verdict)
+    .bind(mapId, kaek, verdict, Date.now(), visitor)
     .first<ParcelVerdict>();
   return Response.json(saved);
 }

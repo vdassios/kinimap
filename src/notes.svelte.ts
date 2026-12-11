@@ -1,3 +1,4 @@
+import { isRecent, type ParcelActivity } from "./filters";
 import { API_VERSION, type CreatedMap, type Note, type NoteInput, type ParcelVerdict, type Verdict, type Visitor } from "./note";
 import { visitorId } from "./visitor";
 
@@ -9,6 +10,7 @@ export const notesState = $state({
   deletionToken: "",
   notes: [] as Note[],
   verdicts: {} as Record<string, Verdict | null>,
+  recentVerdicts: {} as Record<string, boolean>,
   names: {} as Record<string, string>,
   error: "",
   unsaved: false,
@@ -16,6 +18,12 @@ export const notesState = $state({
 });
 
 const OUTDATED = "The map was updated. Copy your text, then reload the page.";
+
+const lastVisitKey = () => `lastVisit:${notesState.mapId}`;
+const lastVisit = Number(localStorage.getItem(lastVisitKey())) || Date.now();
+
+/** Returns whether another visitor changed a note or verdict since this browser last had the map open. */
+export const changedSinceLastVisit = (change: Parameters<typeof isRecent>[0]) => isRecent(change, lastVisit, visitorId);
 
 const known = new Map<string, Note>();
 let cursor = 0;
@@ -79,7 +87,10 @@ async function attempt(action: () => Promise<void>): Promise<Outcome> {
 }
 
 function applyVerdicts(rows: ParcelVerdict[]): void {
-  for (const { kaek, verdict } of rows) notesState.verdicts[kaek] = verdict;
+  for (const row of rows) {
+    notesState.verdicts[row.kaek] = row.verdict;
+    notesState.recentVerdicts[row.kaek] = changedSinceLastVisit(row);
+  }
 }
 
 /** Returns a parcel's saved verdict; one never set is MAYBE when a neighbour has no recorded use. */
@@ -88,8 +99,10 @@ export function verdictOf(parcel: { kaek: string; no_use_neighbour_count: number
   return parcel.no_use_neighbour_count > 0 ? "maybe" : null;
 }
 
-export function notedKaeks(): Set<string | null> {
-  return new Set(notesState.notes.map((note) => note.kaek));
+export function parcelActivity(): ParcelActivity {
+  const recent = new Set(notesState.notes.filter(changedSinceLastVisit).map((note) => note.kaek));
+  for (const [kaek, changed] of Object.entries(notesState.recentVerdicts)) if (changed) recent.add(kaek);
+  return { noted: new Set(notesState.notes.map((note) => note.kaek)), recent };
 }
 
 function applyNames(rows: Visitor[]): void {
@@ -108,6 +121,7 @@ export const refresh = () =>
     cursor = changes.at(-1)?.seq ?? cursor;
     if (verdictSaves === savesBefore) applyVerdicts(verdicts);
     applyNames(visitors);
+    localStorage.setItem(lastVisitKey(), String(Date.now()));
   });
 
 export const saveNote = (note: NoteInput) =>
@@ -119,7 +133,7 @@ export const deleteNote = (note: Note) =>
 export const saveVerdict = (kaek: string, verdict: Verdict | null) =>
   attempt(async () => {
     verdictSaves += 1;
-    applyVerdicts([await call<ParcelVerdict>(`/verdicts/${kaek}`, { method: "PUT", body: JSON.stringify({ verdict }) })]);
+    applyVerdicts([await call<ParcelVerdict>(`/verdicts/${kaek}`, { method: "PUT", body: JSON.stringify({ verdict, visitor: visitorId }) })]);
   });
 
 export const saveName = (name: string) =>

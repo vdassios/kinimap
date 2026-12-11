@@ -15,6 +15,7 @@ To narrow the parcels further, choose the chips under the legend's rows. The map
 - An area chip, such as **300–1,000 m²**, keeps parcels whose area falls in that range. A range includes its lower bound, so a parcel of exactly 300 m² falls in 300–1,000 m². Only one area chip is on at a time.
 - **Has notes** keeps parcels with at least one note.
 - **Single property** keeps parcels with no horizontal and no vertical properties registered. These are not divided into units, though they can still have more than one co-owner.
+- **Recent activity** keeps parcels whose notes or verdict someone else changed since you last had this map open in this browser. It also hides the notes dropped on the map that nobody else changed in that time. Your own changes never count. Your last visit is when your open map last checked for updates, which it does every 10 seconds, so on your first visit the chip shows nothing. A deleted note doesn't count, and verdicts set before this chip existed don't count either.
 
 Like the verdict rows, the chips apply only in your browser and reset when you reload the page. A KAEK search for a parcel that the chips hide turns them all off.
 

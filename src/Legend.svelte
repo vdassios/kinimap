@@ -2,7 +2,7 @@
   import { AREA_RANGES, passes, type ParcelFilters } from "./filters";
   import Icon from "./Icon.svelte";
   import type { Parcel } from "./NotePopup.svelte";
-  import { notedKaeks, notesState, verdictOf, type Verdict } from "./notes.svelte";
+  import { notesState, parcelActivity, verdictOf, type Verdict } from "./notes.svelte";
   import { verdictStyle, type Basemap } from "./theme";
 
   let {
@@ -74,8 +74,8 @@
 
   const counts = $derived.by(() => {
     const counts: Record<Verdict | "unreviewed", number> = { unreviewed: 0, yes: 0, maybe: 0, no: 0 };
-    const noted = notedKaeks();
-    for (const parcel of parcels) if (passes(parcel, filters, noted)) counts[verdictOf(parcel) ?? "unreviewed"] += 1;
+    const activity = parcelActivity();
+    for (const parcel of parcels) if (passes(parcel, filters, activity)) counts[verdictOf(parcel) ?? "unreviewed"] += 1;
     return counts;
   });
 </script>
@@ -157,6 +157,14 @@
         onclick={() => (filters = { ...filters, singleProperty: !filters.singleProperty })}
       >
         Single property
+      </button>
+      <button
+        type="button"
+        aria-pressed={filters.recent}
+        title="Changed by others since your last visit"
+        onclick={() => (filters = { ...filters, recent: !filters.recent })}
+      >
+        Recent activity
       </button>
     </div>
   </div>

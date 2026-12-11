@@ -8,7 +8,15 @@
   import NamePrompt from "./NamePrompt.svelte";
   import NotePopup, { type Parcel } from "./NotePopup.svelte";
   import { NO_FILTERS, passes, type ParcelFilters } from "./filters";
-  import { createMap as createMapInstance, notedKaeks, notesState, refresh, verdictOf, type Verdict } from "./notes.svelte";
+  import {
+    changedSinceLastVisit,
+    createMap as createMapInstance,
+    notesState,
+    parcelActivity,
+    refresh,
+    verdictOf,
+    type Verdict,
+  } from "./notes.svelte";
   import Search from "./Search.svelte";
   import {
     BASEMAPS,
@@ -173,10 +181,10 @@
     $effect(() => {
       if (!parcels.length) return;
       candidates.setStyle(parcelStyle);
-      const noted = notedKaeks();
+      const activity = parcelActivity();
       candidates.eachLayer((layer) => {
         const parcel = (layer as L.Polygon<Parcel>).feature!.properties;
-        if (hiddenVerdicts.includes(verdictOf(parcel)) || !passes(parcel, filters, noted)) leaflet.removeLayer(layer);
+        if (hiddenVerdicts.includes(verdictOf(parcel)) || !passes(parcel, filters, activity)) leaflet.removeLayer(layer);
         else leaflet.addLayer(layer);
       });
     });
@@ -185,7 +193,7 @@
     $effect(() => {
       markers.clearLayers();
       for (const note of notesState.notes) {
-        if (note.lat === null || note.lng === null) continue;
+        if (note.lat === null || note.lng === null || (filters.recent && !changedSinceLastVisit(note))) continue;
         const marker = L.circleMarker([note.lat, note.lng], {
           pane: "markerPane",
           radius: 7,
@@ -222,7 +230,7 @@
         const properties = (parcel as L.Polygon<Parcel>).feature!.properties;
         const verdict = verdictOf(properties);
         hiddenVerdicts = hiddenVerdicts.filter((hidden) => hidden !== verdict);
-        if (!passes(properties, filters, notedKaeks())) filters = NO_FILTERS;
+        if (!passes(properties, filters, parcelActivity())) filters = NO_FILTERS;
         flushSync();
         const bounds = (parcel as L.Polygon).getBounds();
         leaflet.fitBounds(bounds, { maxZoom: 19, animate: false });

@@ -19,6 +19,8 @@ export type Verdict = (typeof VERDICTS)[number];
 export interface ParcelVerdict {
   kaek: string;
   verdict: Verdict | null;
+  updated_at: number | null;
+  visitor: string | null;
 }
 
 export interface Visitor {
@@ -33,4 +35,4 @@ export interface CreatedMap {
   token: string;
 }
 
-export const API_VERSION = 3;
+export const API_VERSION = 4;
