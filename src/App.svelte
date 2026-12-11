@@ -3,8 +3,10 @@
   import { flushSync, untrack, type ComponentProps } from "svelte";
   import { geocode } from "./geocode";
   import Icon from "./Icon.svelte";
-  import { CLOSE, LOCATE, MINUS, PLUS, USER } from "./icons";
+  import { CLOSE } from "./icons";
+  import HomeView from "./HomeView.svelte";
   import Legend from "./Legend.svelte";
+  import MapControls from "./MapControls.svelte";
   import DeleteMapDialog from "./DeleteMapDialog.svelte";
   import DeletionLinkDialog from "./DeletionLinkDialog.svelte";
   import NamePrompt from "./NamePrompt.svelte";
@@ -14,7 +16,6 @@
   import { NO_FILTERS, passes, type ParcelFilters } from "./filters";
   import {
     changedSinceLastVisit,
-    createMap as createMapInstance,
     notesState,
     OUTDATED,
     parcelActivity,
@@ -36,7 +37,7 @@
   } from "./theme";
   import { colourOf, hasBeenAskedName, markNameAsked } from "./visitor";
 
-  let map: L.Map | undefined;
+  let map = $state.raw<L.Map>();
   let basemap = $state<Basemap>("map");
   let parcels = $state.raw<Parcel[]>([]);
   let activePopup = $state.raw<Omit<ComponentProps<typeof NotePopup>, "onclose"> | null>(null);
@@ -51,8 +52,6 @@
   let hiddenVerdicts = $state<(Verdict | null)[]>([]);
   let filters = $state<ParcelFilters>(NO_FILTERS);
   let namePrompt = $state<"first" | "edit" | null>(hasBeenAskedName() ? null : "first");
-  let creating = $state(false);
-  let createError = $state("");
   let findPlace: ((query: string) => Promise<string>) | undefined;
 
   $effect(() => {
@@ -62,13 +61,6 @@
   function nameDone() {
     markNameAsked();
     namePrompt = null;
-  }
-
-  async function create() {
-    creating = true;
-    const outcome = await createMapInstance();
-    creating = false;
-    createError = outcome.ok ? "" : outcome.error;
   }
 
   function stopFollowing() {
@@ -265,28 +257,15 @@
 
   <Search find={(query) => findPlace!(query)} onclear={() => (foundAt = null)} />
 
-  <div class="controls">
-    <div class="icon-buttons card">
-      <button type="button" aria-label="Zoom in" disabled={popupOpen} onclick={() => map?.zoomIn()}><Icon path={PLUS} /></button>
-      <button type="button" aria-label="Zoom out" disabled={popupOpen} onclick={() => map?.zoomOut()}><Icon path={MINUS} /></button>
-      <button
-        type="button"
-        class="locate {locateMode}"
-        aria-label={{ off: "Show my location", shown: "Follow my location", following: "Stop showing my location" }[locateMode]}
-        disabled={popupOpen}
-        onclick={cycleLocateMode}><Icon path={LOCATE} /></button
-      >
-      <button type="button" aria-label="Edit display name" onclick={() => (namePrompt = "edit")}><Icon path={USER} /></button>
-    </div>
-    <div class="basemaps card" role="group" aria-label="Basemap">
-      {#each BASEMAPS as name (name)}
-        <button type="button" aria-pressed={basemap === name} onclick={() => (basemap = name)}>
-          {name === "map" ? "Map" : "Satellite"}
-        </button>
-      {/each}
-    </div>
-    {#if locateMessage}<p class="locate-message card" role="status">{locateMessage}</p>{/if}
-  </div>
+  <MapControls
+    {map}
+    {popupOpen}
+    {locateMode}
+    {locateMessage}
+    bind:basemap
+    onlocate={cycleLocateMode}
+    onrename={() => (namePrompt = "edit")}
+  />
 
   <Legend {parcels} {basemap} bind:open={legendOpen} bind:hidden={hiddenVerdicts} bind:filters />
 
@@ -302,22 +281,7 @@
     <NamePrompt editing={namePrompt === "edit"} ondone={nameDone} />
   {/if}
 {:else}
-  <main class="home">
-    <div class="card">
-      {#if notesState.mapId}
-        <h1>No map at this link</h1>
-        <p>The map may have been deleted, or the link may be incomplete.</p>
-        <p class="muted">Check the link with the person who shared it.</p>
-      {:else}
-        <p>Each generated map gets its own unique link.</p>
-        <p><strong>Be careful:</strong> anyone with the link can view and edit the map.</p>
-        {#if createError}<p class="form-error" role="alert">{createError}</p>{/if}
-        <button type="button" class="btn btn-primary" disabled={creating} onclick={create}>
-          {creating ? "Creating…" : "Create a map"}
-        </button>
-      {/if}
-    </div>
-  </main>
+  <HomeView />
 {/if}
 
 {#if notesState.outdated}
@@ -343,80 +307,6 @@
     width: 0;
     height: 0;
   }
-  .controls {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 1000;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 8px;
-  }
-  .controls button {
-    border: 0;
-    background: transparent;
-    cursor: pointer;
-  }
-  .icon-buttons {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-  .icon-buttons button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-  }
-  .icon-buttons button + button {
-    border-top: 1px solid var(--border);
-  }
-  .locate.shown,
-  .locate.following {
-    color: var(--accent);
-  }
-  .locate.following :global(svg) {
-    fill: currentColor;
-  }
-  .icon-buttons button:disabled {
-    color: var(--text-muted);
-    opacity: 0.45;
-    cursor: default;
-  }
-  .icon-buttons button:hover:not(:disabled),
-  .basemaps button:hover:not([aria-pressed="true"]) {
-    background: var(--surface-subtle);
-  }
-  .icon-buttons button:focus-visible,
-  .basemaps button:focus-visible {
-    outline-offset: -2px;
-  }
-  .basemaps {
-    display: flex;
-    padding: 3px;
-    gap: 2px;
-  }
-  .basemaps button {
-    height: 30px;
-    padding: 0 10px;
-    border-radius: 5px;
-    color: var(--text-muted);
-    font-size: 12.5px;
-    font-weight: 600;
-  }
-  .basemaps button[aria-pressed="true"] {
-    background: var(--text);
-    color: #ffffff;
-  }
-  .locate-message {
-    max-width: 220px;
-    margin: 0;
-    padding: 6px 10px;
-    font-size: 12.5px;
-    line-height: 1.4;
-  }
   .error {
     position: absolute;
     top: 12px;
@@ -433,39 +323,6 @@
     color: var(--danger);
     font-size: 13px;
     font-weight: 600;
-  }
-  .home {
-    display: grid;
-    place-items: center;
-    height: 100%;
-    padding: 24px;
-    background-color: var(--surface-subtle);
-    background-image:
-      linear-gradient(var(--border) 1px, transparent 1px),
-      linear-gradient(90deg, var(--border) 1px, transparent 1px);
-    background-size: 32px 32px;
-  }
-  .home .card {
-    max-width: 420px;
-    padding: 28px;
-  }
-  .home h1 {
-    margin: 0 0 12px;
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-  .home p {
-    margin: 0 0 8px;
-    line-height: 1.5;
-  }
-  .home .muted {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 13px;
-  }
-  .home .btn {
-    margin-top: 20px;
   }
   @media (max-width: 639px) {
     .error {
