@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { bottomSheet } from "./bottomSheet";
   import { AREA_RANGES, passes, type ParcelFilters } from "./filters";
   import Icon from "./Icon.svelte";
   import { CHEVRON_UP } from "./icons";
@@ -14,53 +15,7 @@
     filters = $bindable(),
   }: { parcels: Parcel[]; basemap: Basemap; open: boolean; hidden: (Verdict | null)[]; filters: ParcelFilters } = $props();
 
-  const MOBILE = matchMedia("(max-width: 639px)");
-  const DRAG_THRESHOLD = 6;
-  const FLICK_VELOCITY = 0.4;
-
-  let sheet: HTMLElement;
   let header: HTMLElement;
-  let dragOffset = $state<number | null>(null);
-  let gesture: { pointerId: number; startY: number; base: number; closed: number; y: number; time: number; velocity: number } | null =
-    null;
-  let dragged = false;
-
-  function startGesture(event: PointerEvent) {
-    if (!MOBILE.matches || !event.isPrimary) return;
-    const closed = sheet.offsetHeight - header.offsetHeight;
-    gesture = { pointerId: event.pointerId, startY: event.clientY, base: open ? 0 : closed, closed, y: event.clientY, time: event.timeStamp, velocity: 0 };
-    dragged = false;
-  }
-
-  function moveGesture(event: PointerEvent) {
-    if (!gesture || event.pointerId !== gesture.pointerId) return;
-    const distance = event.clientY - gesture.startY;
-    if (!dragged) {
-      if (Math.abs(distance) < DRAG_THRESHOLD) return;
-      dragged = true;
-      sheet.setPointerCapture(event.pointerId);
-    }
-    gesture.velocity = (event.clientY - gesture.y) / Math.max(1, event.timeStamp - gesture.time);
-    gesture.y = event.clientY;
-    gesture.time = event.timeStamp;
-    dragOffset = Math.min(gesture.closed, Math.max(0, gesture.base + distance));
-  }
-
-  function endGesture(event: PointerEvent) {
-    if (!gesture || event.pointerId !== gesture.pointerId) return;
-    if (dragOffset !== null && event.type === "pointerup") {
-      open = Math.abs(gesture.velocity) > FLICK_VELOCITY ? gesture.velocity < 0 : dragOffset < gesture.closed / 2;
-    }
-    gesture = null;
-    dragOffset = null;
-  }
-
-  function swallowClickAfterDrag(event: MouseEvent) {
-    if (!dragged) return;
-    dragged = false;
-    event.stopPropagation();
-    event.preventDefault();
-  }
 
   function toggle(verdict: Verdict | null) {
     hidden = hidden.includes(verdict) ? hidden.filter((other) => other !== verdict) : [...hidden, verdict];
@@ -84,15 +39,8 @@
 <section
   class="legend card"
   class:open
-  class:dragging={dragOffset !== null}
   aria-label="Legend"
-  bind:this={sheet}
-  style:transform={dragOffset === null ? undefined : `translateY(${dragOffset}px)`}
-  onpointerdown={startGesture}
-  onpointermove={moveGesture}
-  onpointerup={endGesture}
-  onpointercancel={endGesture}
-  onclickcapture={swallowClickAfterDrag}
+  {@attach bottomSheet({ header: () => header, isOpen: () => open, setOpen: (value) => (open = value) })}
 >
   <button type="button" class="legend-toggle" aria-expanded={open} bind:this={header} onclick={() => (open = !open)}>
     Legend
@@ -311,9 +259,6 @@
     .legend.open {
       min-width: 0;
       transform: none;
-    }
-    .legend.dragging {
-      transition: none;
     }
     .legend-toggle {
       position: relative;
