@@ -213,7 +213,8 @@
     $effect(() => {
       markers.clearLayers();
       for (const note of notesState.notes) {
-        if (note.lat === null || note.lng === null || (filters.recent && !changedSinceLastVisit(note))) continue;
+        if (note.lat === null || note.lng === null) continue;
+        if ((filters.recent && !changedSinceLastVisit(note)) || (filters.photographed && !note.photos)) continue;
         const marker = L.circleMarker([note.lat, note.lng], {
           pane: "markerPane",
           radius: 7,

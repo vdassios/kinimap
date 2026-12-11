@@ -18,8 +18,16 @@ function parcel(kaek: string, area_m2: number, prop_hor = 0, prop_vert = 0): Par
   };
 }
 
-const kept = (parcels: Parcel[], filters = NO_FILTERS, noted: (string | null)[] = [], recent: (string | null)[] = []) =>
-  parcels.filter((each) => passes(each, filters, { noted: new Set(noted), recent: new Set(recent) })).map((each) => each.kaek);
+const kept = (
+  parcels: Parcel[],
+  filters = NO_FILTERS,
+  noted: (string | null)[] = [],
+  recent: (string | null)[] = [],
+  photographed: (string | null)[] = [],
+) =>
+  parcels
+    .filter((each) => passes(each, filters, { noted: new Set(noted), photographed: new Set(photographed), recent: new Set(recent) }))
+    .map((each) => each.kaek);
 
 describe("passes", () => {
   it("puts a parcel on a range boundary in the range that starts there", () => {
@@ -31,11 +39,12 @@ describe("passes", () => {
 
   it("keeps only parcels that match every active filter", () => {
     const parcels = [parcel("a", 400), parcel("b", 400, 3), parcel("c", 400, 0, 2), parcel("d", 150)];
-    const filters = { area: 1, noted: true, singleProperty: true, recent: true };
+    const filters = { area: 1, noted: true, photographed: true, singleProperty: true, recent: true };
     const all = ["a", "b", "c", "d"];
-    expect(kept(parcels, filters, all, all)).toEqual(["a"]);
-    expect(kept(parcels, filters, ["b"], all)).toEqual([]);
-    expect(kept(parcels, filters, all, ["b"])).toEqual([]);
+    expect(kept(parcels, filters, all, all, all)).toEqual(["a"]);
+    expect(kept(parcels, filters, ["b"], all, all)).toEqual([]);
+    expect(kept(parcels, filters, all, ["b"], all)).toEqual([]);
+    expect(kept(parcels, filters, all, all, ["b"])).toEqual([]);
   });
 });
 

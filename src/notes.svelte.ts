@@ -116,7 +116,11 @@ export function verdictOf(parcel: { kaek: string; no_use_neighbour_count: number
 export function parcelActivity(): ParcelActivity {
   const recent = new Set(notesState.notes.filter(changedSinceLastVisit).map((note) => note.kaek));
   for (const [kaek, changed] of Object.entries(notesState.recentVerdicts)) if (changed) recent.add(kaek);
-  return { noted: new Set(notesState.notes.map((note) => note.kaek)), recent };
+  return {
+    noted: new Set(notesState.notes.map((note) => note.kaek)),
+    photographed: new Set(notesState.notes.filter((note) => note.photos > 0).map((note) => note.kaek)),
+    recent,
+  };
 }
 
 function applyNames(rows: Visitor[]): void {
