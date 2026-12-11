@@ -3,7 +3,6 @@
   import type { Parcel } from "./NotePopup.svelte";
   import { notesState, verdictOf, type Verdict } from "./notes.svelte";
   import { verdictStyle, type Basemap } from "./theme";
-  import { colourOf, visitorId } from "./visitor";
 
   let { parcels, basemap, open = $bindable() }: { parcels: Parcel[]; basemap: Basemap; open: boolean } = $props();
 
@@ -51,7 +50,7 @@
       {/each}
       <li>
         <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
-          <circle cx="11" cy="7" r="5" fill={colourOf(visitorId)} stroke="#ffffff" stroke-width="2" />
+          <circle cx="11" cy="7" r="5" style:fill="var(--text-muted)" stroke="#ffffff" stroke-width="2" />
         </svg>
         <span>Notes on the map</span>
         <span class="count mono">{notesState.notes.length}</span>
