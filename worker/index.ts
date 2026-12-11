@@ -1,4 +1,4 @@
-import { API_VERSION, VERDICTS, type Note, type NoteInput, type ParcelVerdict } from "../src/note";
+import { API_VERSION, NAME_MAX_LENGTH, VERDICTS, type Note, type NoteInput, type ParcelVerdict, type Visitor } from "../src/note";
 
 export interface Env {
   DB: D1Database;
@@ -9,6 +9,7 @@ type Place = Pick<Note, "kaek" | "lat" | "lng">;
 
 const NOTE_PATH = /^\/api\/notes\/([\w-]{1,64})$/;
 const VERDICT_PATH = /^\/api\/verdicts\/([\w-]{1,64})$/;
+const VISITOR_PATH = /^\/api\/visitors\/([\w-]{1,64})$/;
 
 const NEXT_SEQ = "(SELECT COALESCE(MAX(seq), 0) + 1 FROM notes)";
 
@@ -104,6 +105,31 @@ async function saveVerdict(db: D1Database, kaek: string, request: Request): Prom
   return Response.json(saved);
 }
 
+/** Lists the names of the visitors who wrote notes. */
+async function listVisitors(db: D1Database): Promise<Response> {
+  const { results } = await db
+    .prepare("SELECT id, name FROM visitors WHERE id IN (SELECT visitor FROM notes)")
+    .all<Visitor>();
+  return Response.json(results);
+}
+
+/** Sets the name a visitor's notes are shown with; the last save wins. */
+async function saveVisitor(db: D1Database, id: string, request: Request): Promise<Response> {
+  const body = await request.json().catch(() => null);
+  const name = (body as Partial<Visitor> | null)?.name;
+  if (typeof name !== "string" || !name.trim() || name.trim().length > NAME_MAX_LENGTH) {
+    return new Response("Bad name", { status: 400 });
+  }
+  const saved = await db
+    .prepare(
+      `INSERT INTO visitors (id, name) VALUES (?, ?)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name RETURNING id, name`,
+    )
+    .bind(id, name.trim())
+    .first<Visitor>();
+  return Response.json(saved);
+}
+
 function route(request: Request, db: D1Database): Promise<Response> | Response {
   const { pathname, searchParams } = new URL(request.url);
   if (pathname === "/api/notes" && request.method === "GET") {
@@ -115,6 +141,9 @@ function route(request: Request, db: D1Database): Promise<Response> | Response {
   if (pathname === "/api/verdicts" && request.method === "GET") return listVerdicts(db);
   const kaek = VERDICT_PATH.exec(pathname)?.[1];
   if (kaek && request.method === "PUT") return saveVerdict(db, kaek, request);
+  if (pathname === "/api/visitors" && request.method === "GET") return listVisitors(db);
+  const visitor = VISITOR_PATH.exec(pathname)?.[1];
+  if (visitor && request.method === "PUT") return saveVisitor(db, visitor, request);
   return new Response("Not found", { status: 404 });
 }
 

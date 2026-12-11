@@ -1,0 +1,35 @@
+<script lang="ts">
+  import Dialog from "./Dialog.svelte";
+  import { NAME_MAX_LENGTH } from "./note";
+  import { saveName } from "./notes.svelte";
+
+  let { ondone }: { ondone: () => void } = $props();
+
+  let name = $state("");
+  let saving = $state(false);
+
+  async function submit() {
+    saving = true;
+    const { ok } = await saveName(name.trim());
+    saving = false;
+    if (ok) ondone();
+  }
+</script>
+
+<Dialog title="What's your name?" onsubmit={submit}>
+  <p>Everyone with the link sees it next to your notes.</p>
+  <input
+    class="field"
+    bind:value={name}
+    maxlength={NAME_MAX_LENGTH}
+    autocomplete="given-name"
+    aria-label="Your name"
+    {@attach (node) => node.focus()}
+  />
+  <div class="row">
+    <button type="button" class="btn btn-quiet" onclick={ondone}>Skip</button>
+    <button type="submit" class="btn btn-primary" disabled={!name.trim() || saving}>
+      {saving ? "Saving…" : "Continue"}
+    </button>
+  </div>
+</Dialog>

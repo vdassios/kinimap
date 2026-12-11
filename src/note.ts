@@ -21,4 +21,11 @@ export interface ParcelVerdict {
   verdict: Verdict | null;
 }
 
-export const API_VERSION = 2;
+export interface Visitor {
+  id: string;
+  name: string;
+}
+
+export const NAME_MAX_LENGTH = 40;
+
+export const API_VERSION = 3;

@@ -210,6 +210,9 @@
     </div>
   {:else}
     <div class="meta">
+      {#if notesState.names[note.visitor]}
+        <span class="author">{notesState.names[note.visitor]} ·</span>
+      {/if}
       <time>{formatTime(note.updated_at)}</time>
       <span class="actions">
         <button type="button" class="btn btn-quiet" onclick={() => startEdit(note)}>Edit</button>
@@ -481,9 +484,14 @@
     gap: 4px;
     margin-top: 4px;
   }
+  .author,
   time {
     color: var(--text-muted);
     font-size: 11.5px;
+  }
+  .author {
+    font-weight: 600;
+    overflow-wrap: anywhere;
   }
   .actions {
     margin-left: auto;

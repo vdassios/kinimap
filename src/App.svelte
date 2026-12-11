@@ -4,6 +4,7 @@
   import { geocode } from "./geocode";
   import Icon from "./Icon.svelte";
   import Legend from "./Legend.svelte";
+  import NamePrompt from "./NamePrompt.svelte";
   import NotePopup, { type Parcel } from "./NotePopup.svelte";
   import { mapKey, notesState, refresh, verdictOf } from "./notes.svelte";
   import Search from "./Search.svelte";
@@ -28,7 +29,13 @@
   let popupOpen = $state(false);
   let foundAt = $state.raw<L.LatLng | null>(null);
   let legendOpen = $state(matchMedia("(min-width: 640px)").matches);
+  let askName = $state(!localStorage.getItem("nameAsked"));
   let findPlace: ((query: string) => Promise<string>) | undefined;
+
+  function nameDone() {
+    localStorage.setItem("nameAsked", "1");
+    askName = false;
+  }
 
   function parcelStyle(feature?: GeoJSON.Feature<GeoJSON.Geometry, Parcel>, hovered = false): L.PathOptions {
     const style = verdictStyle(feature ? verdictOf(feature.properties) : null, basemap);
@@ -257,6 +264,10 @@
         <button type="button" class="btn btn-primary" onclick={() => location.reload()}>Reload</button>
       {/if}
     </div>
+  {/if}
+
+  {#if askName}
+    <NamePrompt ondone={nameDone} />
   {/if}
 {:else}
   <main class="no-key">

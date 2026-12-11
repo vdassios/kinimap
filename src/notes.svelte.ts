@@ -1,4 +1,5 @@
-import { API_VERSION, type Note, type NoteInput, type ParcelVerdict, type Verdict } from "./note";
+import { API_VERSION, type Note, type NoteInput, type ParcelVerdict, type Verdict, type Visitor } from "./note";
+import { visitorId } from "./visitor";
 
 export type { Note, Verdict };
 
@@ -7,6 +8,7 @@ export const mapKey = readKey();
 export const notesState = $state({
   notes: [] as Note[],
   verdicts: {} as Record<string, Verdict | null>,
+  names: {} as Record<string, string>,
   error: "",
   unsaved: false,
   outdated: false,
@@ -87,13 +89,22 @@ export function verdictOf(parcel: { kaek: string; no_use_neighbour_count: number
   return parcel.no_use_neighbour_count > 0 ? "maybe" : null;
 }
 
+function applyNames(rows: Visitor[]): void {
+  for (const { id, name } of rows) notesState.names[id] = name;
+}
+
 export const refresh = () =>
   attempt(async () => {
     const savesBefore = verdictSaves;
-    const [changes, verdicts] = await Promise.all([call<Note[]>(`/notes?since=${cursor}`), call<ParcelVerdict[]>("/verdicts")]);
+    const [changes, verdicts, visitors] = await Promise.all([
+      call<Note[]>(`/notes?since=${cursor}`),
+      call<ParcelVerdict[]>("/verdicts"),
+      call<Visitor[]>("/visitors"),
+    ]);
     apply(changes);
     cursor = changes.at(-1)?.seq ?? cursor;
     if (verdictSaves === savesBefore) applyVerdicts(verdicts);
+    applyNames(visitors);
   });
 
 export const saveNote = (note: NoteInput) =>
@@ -106,4 +117,9 @@ export const saveVerdict = (kaek: string, verdict: Verdict | null) =>
   attempt(async () => {
     verdictSaves += 1;
     applyVerdicts([await call<ParcelVerdict>(`/verdicts/${kaek}`, { method: "PUT", body: JSON.stringify({ verdict }) })]);
+  });
+
+export const saveName = (name: string) =>
+  attempt(async () => {
+    applyNames([await call<Visitor>(`/visitors/${visitorId}`, { method: "PUT", body: JSON.stringify({ name }) })]);
   });
