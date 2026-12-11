@@ -4,5 +4,6 @@
     "lib": ["ES2022"],
     "types": ["vite/client", "@cloudflare/workers-types"]
   },
-  "include": ["test/**/*.ts", "shared/**/*.ts"]
+  "include": ["test/**/*.ts", "shared/**/*.ts"],
+  "exclude": ["test/browser/**"]
 }

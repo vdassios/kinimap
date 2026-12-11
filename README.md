@@ -122,6 +122,8 @@ pnpm test && pnpm typecheck && pnpm lint && pnpm format:check && pnpm build
 
 The API tests in `test/worker.test.ts` call the Worker directly on an in-memory D1 database and R2 bucket from wrangler's `getPlatformProxy()`, with every migration applied. They need no running server and leave `.wrangler/state` alone. Local D1 runs one write at a time, so the concurrency tests check that parallel writes get unique `seq` values without errors, not how real D1 interleaves them.
 
+The tests in `test/browser/` run frontend code in Node by stubbing browser globals such as `localStorage`, `navigator`, and `document`. They type-check with the DOM library through `tsconfig.json`. The other tests type-check with the Workers types through `tsconfig.test.json`, which leaves out `test/browser/`.
+
 To fix the formatting, run:
 
 ```

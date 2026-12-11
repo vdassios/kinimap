@@ -2,6 +2,7 @@
   import Dialog from "./Dialog.svelte";
   import { NAME_MAX_LENGTH } from "../shared/protocol";
   import { saveName } from "./notes.svelte";
+  import { setSavedVisitorName } from "./visitor";
 
   let { ondone }: { ondone: () => void } = $props();
 
@@ -12,7 +13,9 @@
     saving = true;
     const { ok } = await saveName(name.trim());
     saving = false;
-    if (ok) ondone();
+    if (!ok) return;
+    setSavedVisitorName(name.trim());
+    ondone();
   }
 </script>
 

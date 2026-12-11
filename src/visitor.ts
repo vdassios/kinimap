@@ -1,5 +1,12 @@
-export const visitorId = localStorage.getItem("visitorId") ?? crypto.randomUUID();
-localStorage.setItem("visitorId", visitorId);
+import { storageGet, storageSet } from "./storage";
+
+export const visitorId = storageGet("visitorId") ?? crypto.randomUUID();
+storageSet("visitorId", visitorId);
+
+export const savedVisitorName = () => storageGet("visitorName");
+export const setSavedVisitorName = (name: string) => storageSet("visitorName", name);
+export const hasBeenAskedName = () => storageGet("nameAsked") !== null;
+export const markNameAsked = () => storageSet("nameAsked", "1");
 
 const PALETTE = [
   "#2563eb",

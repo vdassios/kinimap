@@ -9,6 +9,7 @@ import {
   type Verdict,
   type Visitor,
 } from "../shared/protocol";
+import { storageGet, storageSet } from "./storage";
 import { visitorId } from "./visitor";
 
 export type { Note, Verdict };
@@ -40,7 +41,7 @@ export const notesState = $state({
 const OUTDATED = "The map was updated. Copy your text, then reload the page.";
 
 const lastVisitKey = () => `lastVisit:${notesState.mapId}`;
-const lastVisit = Number(localStorage.getItem(lastVisitKey())) || Date.now();
+const lastVisit = Number(storageGet(lastVisitKey())) || Date.now();
 
 /** Returns whether another visitor changed a note or verdict since this browser last had the map open. */
 export const changedSinceLastVisit = (change: Parameters<typeof isRecent>[0]) => isRecent(change, lastVisit, visitorId);
@@ -148,7 +149,7 @@ export const refresh = () =>
     cursor = changes.at(-1)?.seq ?? cursor;
     if (verdictSaves === savesBefore) applyVerdicts(verdicts);
     applyNames(visitors);
-    localStorage.setItem(lastVisitKey(), String(Date.now()));
+    storageSet(lastVisitKey(), String(Date.now()));
   });
 
 function noteBody(note: NoteInput, photos: Blob[]): BodyInit {

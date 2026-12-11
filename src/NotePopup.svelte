@@ -30,6 +30,7 @@
   import { deleteNote, fetchPhoto, notesState, saveNote, saveVerdict, verdictOf, type Note } from "./notes.svelte";
   import Photo from "./Photo.svelte";
   import { preparePhoto } from "./photo";
+  import { copyText } from "./storage";
   import { VERDICT_BUTTON_COLOURS } from "./theme";
   import { colourOf, visitorId } from "./visitor";
 
@@ -78,7 +79,7 @@
   });
 
   async function copyKaek(kaek: string) {
-    await navigator.clipboard.writeText(kaek);
+    if (!(await copyText(kaek))) return;
     copied = true;
     setTimeout(() => (copied = false), 1500);
   }

@@ -35,7 +35,7 @@
     verdictStyle,
     type Basemap,
   } from "./theme";
-  import { colourOf } from "./visitor";
+  import { colourOf, hasBeenAskedName, markNameAsked } from "./visitor";
 
   let map: L.Map | undefined;
   let basemap = $state<Basemap>("map");
@@ -50,13 +50,13 @@
   let legendOpen = $state(matchMedia("(min-width: 640px)").matches);
   let hiddenVerdicts = $state<(Verdict | null)[]>([]);
   let filters = $state<ParcelFilters>(NO_FILTERS);
-  let askName = $state(!localStorage.getItem("nameAsked"));
+  let askName = $state(!hasBeenAskedName());
   let confirmDelete = $state(!!deletionTokenFromLink);
   let creating = $state(false);
   let findPlace: ((query: string) => Promise<string>) | undefined;
 
   function nameDone() {
-    localStorage.setItem("nameAsked", "1");
+    markNameAsked();
     askName = false;
   }
 

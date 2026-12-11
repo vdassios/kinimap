@@ -1,6 +1,7 @@
 <script lang="ts">
   import Dialog from "./Dialog.svelte";
   import { deletionLink, notesState } from "./notes.svelte";
+  import { copyText } from "./storage";
 
   let { token, ondone }: { token: string; ondone: () => void } = $props();
 
@@ -8,8 +9,7 @@
   let copied = $state(false);
 
   async function copy() {
-    await navigator.clipboard.writeText(link);
-    copied = true;
+    copied = await copyText(link);
   }
 </script>
 
