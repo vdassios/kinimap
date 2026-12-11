@@ -5,10 +5,11 @@ import { OVERLAY, verdictStyle, type Basemap } from "../theme";
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} answered ${response.status}.`);
   return response.json();
 }
 
-/** Draws the search area and the candidate parcels; `loaded` resolves once both files have loaded. */
+/** Draws the search area and the candidate parcels; `loaded` settles once both files have loaded or either has failed. */
 export function parcelLayers(map: L.Map, onclick: (parcel: Parcel, latlng: L.LatLng) => void) {
   const polygons = new Map<string, L.Polygon<Parcel>>();
   let basemap: Basemap = "map";

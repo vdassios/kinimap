@@ -22,9 +22,12 @@
   import { BASEMAPS, MAYBE_DOTS_BACKGROUND, OVERLAY, TILE_FILTERS, TILES, VERDICT_COLOURS, type Basemap } from "./theme";
   import { hasBeenAskedName, markNameAsked } from "./visitor";
 
+  const LOAD_FAILED = "The parcels didn't load. Check your connection, then reload the page.";
+
   let map = $state.raw<L.Map>();
   let basemap = $state<Basemap>("map");
   let parcels = $state.raw<Parcel[]>([]);
+  let loadFailed = $state(false);
   let activePopup = $state.raw<Omit<ComponentProps<typeof NotePopup>, "onclose"> | null>(null);
   const popupOpen = $derived(activePopup !== null);
   const selectedKaek = $derived(activePopup?.parcel?.kaek ?? null);
@@ -71,6 +74,7 @@
       parcels = loaded.parcels;
       return loaded.bounds;
     });
+    searchArea.catch(() => (loadFailed = true));
     $effect(() => {
       if (!parcels.length) return;
       const activity = parcelActivity();
@@ -129,6 +133,7 @@
       map = tracker = undefined;
       locateMode = "off";
       locateMessage = "";
+      loadFailed = false;
     };
   }
 </script>
@@ -171,9 +176,9 @@
   <HomeView />
 {/if}
 
-{#if notesState.outdated}
+{#if notesState.outdated || loadFailed}
   <div class="error card" role="alert">
-    <span>{OUTDATED}</span>
+    <span>{notesState.outdated ? OUTDATED : LOAD_FAILED}</span>
     <button type="button" class="btn btn-primary" onclick={() => location.reload()}>Reload</button>
   </div>
 {:else if notesState.syncError && notesState.mapId && !notesState.missing}
