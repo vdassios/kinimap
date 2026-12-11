@@ -2,7 +2,7 @@ import { PHOTOS_PER_MAP, type Note, type NoteInput } from "../../shared/protocol
 import type { Env } from "../env";
 import { json, text } from "../http";
 import { deleteNotePhotos, getPhotoResponse, putNotePhotos } from "../photos";
-import { parseNoteRequest, parsePhotoIndex, parseSeq, parseSince } from "../validation";
+import { parseNoteRequest, parsePhotoIndex, parseSeq } from "../validation";
 
 const NOTE_COLUMNS = "id, kaek, lat, lng, text, visitor, updated_at, seq, deleted_at, photos";
 
@@ -24,13 +24,6 @@ async function writeWithNextSeq(db: D1Database, mapId: string, write: D1Prepared
 async function conflict(db: D1Database, mapId: string, id: string): Promise<Response> {
   const current = await findNote(db, mapId, id);
   return current ? json(current, 409) : text("Not found", 404);
-}
-
-export async function listNotes(db: D1Database, mapId: string, sinceParam: string | null): Promise<Response> {
-  const since = parseSince(sinceParam);
-  if (since === null) return text("Bad since", 400);
-  const { results } = await selectNotesSince(db, mapId, since).all<Note>();
-  return json(results);
 }
 
 /** Adds a note while the map has room for its photos; the photos go to R2 first and leave it again if no row is saved. */

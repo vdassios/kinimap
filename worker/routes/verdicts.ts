@@ -5,10 +5,6 @@ import { parseJsonBody, parseVerdict } from "../validation";
 export const selectVerdicts = (db: D1Database, mapId: string) =>
   db.prepare("SELECT kaek, verdict, updated_at, visitor FROM verdicts WHERE map_id = ?").bind(mapId);
 
-export async function listVerdicts(db: D1Database, mapId: string): Promise<Response> {
-  return json((await selectVerdicts(db, mapId).all<ParcelVerdict>()).results);
-}
-
 /** Sets a parcel's verdict, or clears it with `null`, and records who changed it when; the last save wins. */
 export async function saveVerdict(db: D1Database, mapId: string, kaek: string, request: Request): Promise<Response> {
   const input = parseVerdict(kaek, await parseJsonBody(request));

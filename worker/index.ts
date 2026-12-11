@@ -2,10 +2,10 @@ import { API_VERSION, ENTITY_ID_RE, MAP_ID_RE } from "../shared/protocol";
 import type { Env } from "./env";
 import { HttpError, methodNotAllowed, text, withSecurityHeaders } from "./http";
 import { createMap, deleteMap } from "./routes/maps";
-import { deleteNote, getPhoto, listNotes, saveNote } from "./routes/notes";
+import { deleteNote, getPhoto, saveNote } from "./routes/notes";
 import { sync } from "./routes/sync";
-import { listVerdicts, saveVerdict } from "./routes/verdicts";
-import { listVisitors, saveVisitor } from "./routes/visitors";
+import { saveVerdict } from "./routes/verdicts";
+import { saveVisitor } from "./routes/visitors";
 
 interface Context {
   request: Request;
@@ -28,10 +28,6 @@ const ROUTES: Route[] = [
   { path: /^\/api\/map$/, methods: { DELETE: ({ env, mapId, request }) => deleteMap(env, mapId, request) } },
   { path: /^\/api\/sync$/, methods: { GET: ({ env, mapId, url }) => sync(env.DB, mapId, url.searchParams.get("since")) } },
   {
-    path: /^\/api\/notes$/,
-    methods: { GET: ({ env, mapId, url }) => listNotes(env.DB, mapId, url.searchParams.get("since")) },
-  },
-  {
     path: new RegExp(`^/api/notes/(${ID})$`),
     methods: {
       PUT: ({ env, mapId, params: [id], request }) => saveNote(env, mapId, id, request),
@@ -42,12 +38,10 @@ const ROUTES: Route[] = [
     path: new RegExp(`^/api/notes/(${ID})/photos/(\\d+)$`),
     methods: { GET: ({ env, mapId, params: [id, index] }) => getPhoto(env.PHOTOS, mapId, id, index) },
   },
-  { path: /^\/api\/verdicts$/, methods: { GET: ({ env, mapId }) => listVerdicts(env.DB, mapId) } },
   {
     path: new RegExp(`^/api/verdicts/(${ID})$`),
     methods: { PUT: ({ env, mapId, params: [kaek], request }) => saveVerdict(env.DB, mapId, kaek, request) },
   },
-  { path: /^\/api\/visitors$/, methods: { GET: ({ env, mapId }) => listVisitors(env.DB, mapId) } },
   {
     path: new RegExp(`^/api/visitors/(${ID})$`),
     methods: { PUT: ({ env, mapId, params: [id], request }) => saveVisitor(env.DB, mapId, id, request) },
