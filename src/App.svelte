@@ -75,7 +75,8 @@
       parcels = loaded.parcels;
       return loaded.bounds;
     });
-    searchArea.catch(() => (loadFailed = true));
+    let removed = false;
+    searchArea.catch(() => (loadFailed = !removed));
     $effect(() => {
       if (!parcels.length) return;
       const activity = parcelActivity();
@@ -130,6 +131,7 @@
 
     leaflet.on("click", (event) => openPopup({ latlng: event.latlng }, event.latlng));
     return () => {
+      removed = true;
       leaflet.remove();
       map = tracker = undefined;
       locateMode = "off";
