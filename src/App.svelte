@@ -7,7 +7,8 @@
   import DeleteMapDialog from "./DeleteMapDialog.svelte";
   import NamePrompt from "./NamePrompt.svelte";
   import NotePopup, { type Parcel } from "./NotePopup.svelte";
-  import { createMap as createMapInstance, notesState, refresh, verdictOf, type Verdict } from "./notes.svelte";
+  import { NO_FILTERS, passes, type ParcelFilters } from "./filters";
+  import { createMap as createMapInstance, notedKaeks, notesState, refresh, verdictOf, type Verdict } from "./notes.svelte";
   import Search from "./Search.svelte";
   import {
     BASEMAPS,
@@ -32,6 +33,7 @@
   let foundAt = $state.raw<L.LatLng | null>(null);
   let legendOpen = $state(matchMedia("(min-width: 640px)").matches);
   let hiddenVerdicts = $state<(Verdict | null)[]>([]);
+  let filters = $state<ParcelFilters>(NO_FILTERS);
   let askName = $state(!localStorage.getItem("nameAsked"));
   let confirmDelete = $state(false);
   let creating = $state(false);
@@ -171,9 +173,10 @@
     $effect(() => {
       if (!parcels.length) return;
       candidates.setStyle(parcelStyle);
+      const noted = notedKaeks();
       candidates.eachLayer((layer) => {
         const parcel = (layer as L.Polygon<Parcel>).feature!.properties;
-        if (hiddenVerdicts.includes(verdictOf(parcel))) leaflet.removeLayer(layer);
+        if (hiddenVerdicts.includes(verdictOf(parcel)) || !passes(parcel, filters, noted)) leaflet.removeLayer(layer);
         else leaflet.addLayer(layer);
       });
     });
@@ -216,8 +219,10 @@
       if (/^\d{12}$/.test(kaek)) {
         const parcel = candidates.getLayers().find((layer) => (layer as L.Polygon).feature?.properties.kaek === kaek);
         if (!parcel) return `No candidate parcel has KAEK ${kaek}.`;
-        const verdict = verdictOf((parcel as L.Polygon<Parcel>).feature!.properties);
+        const properties = (parcel as L.Polygon<Parcel>).feature!.properties;
+        const verdict = verdictOf(properties);
         hiddenVerdicts = hiddenVerdicts.filter((hidden) => hidden !== verdict);
+        if (!passes(properties, filters, notedKaeks())) filters = NO_FILTERS;
         flushSync();
         const bounds = (parcel as L.Polygon).getBounds();
         leaflet.fitBounds(bounds, { maxZoom: 19, animate: false });
@@ -280,7 +285,7 @@
     </div>
   </div>
 
-  <Legend {parcels} {basemap} bind:open={legendOpen} bind:hidden={hiddenVerdicts} />
+  <Legend {parcels} {basemap} bind:open={legendOpen} bind:hidden={hiddenVerdicts} bind:filters />
 
   {#if notesState.deletionToken}
     <TokenDialog token={notesState.deletionToken} ondone={() => (notesState.deletionToken = "")} />

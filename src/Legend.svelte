@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { AREA_RANGES, passes, type ParcelFilters } from "./filters";
   import Icon from "./Icon.svelte";
   import type { Parcel } from "./NotePopup.svelte";
-  import { notesState, verdictOf, type Verdict } from "./notes.svelte";
+  import { notedKaeks, notesState, verdictOf, type Verdict } from "./notes.svelte";
   import { verdictStyle, type Basemap } from "./theme";
 
   let {
@@ -9,7 +10,8 @@
     basemap,
     open = $bindable(),
     hidden = $bindable(),
-  }: { parcels: Parcel[]; basemap: Basemap; open: boolean; hidden: (Verdict | null)[] } = $props();
+    filters = $bindable(),
+  }: { parcels: Parcel[]; basemap: Basemap; open: boolean; hidden: (Verdict | null)[]; filters: ParcelFilters } = $props();
 
   const MOBILE = matchMedia("(max-width: 639px)");
   const DRAG_THRESHOLD = 6;
@@ -72,7 +74,8 @@
 
   const counts = $derived.by(() => {
     const counts: Record<Verdict | "unreviewed", number> = { unreviewed: 0, yes: 0, maybe: 0, no: 0 };
-    for (const parcel of parcels) counts[verdictOf(parcel) ?? "unreviewed"] += 1;
+    const noted = notedKaeks();
+    for (const parcel of parcels) if (passes(parcel, filters, noted)) counts[verdictOf(parcel) ?? "unreviewed"] += 1;
     return counts;
   });
 </script>
@@ -134,6 +137,28 @@
         <span class="count mono">{notesState.notes.length}</span>
       </li>
     </ul>
+    <div class="chips" role="group" aria-label="Filters">
+      {#each AREA_RANGES as { label }, index (label)}
+        <button
+          type="button"
+          aria-pressed={filters.area === index}
+          onclick={() => (filters = { ...filters, area: filters.area === index ? null : index })}
+        >
+          {label}
+        </button>
+      {/each}
+      <button type="button" aria-pressed={filters.noted} onclick={() => (filters = { ...filters, noted: !filters.noted })}>
+        Has notes
+      </button>
+      <button
+        type="button"
+        aria-pressed={filters.singleProperty}
+        title="No horizontal or vertical properties"
+        onclick={() => (filters = { ...filters, singleProperty: !filters.singleProperty })}
+      >
+        Single property
+      </button>
+    </div>
   </div>
 </section>
 
@@ -220,6 +245,34 @@
   .filter[aria-pressed="false"] span:not(.count) {
     text-decoration: line-through;
   }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 260px;
+    padding: 10px 12px 12px;
+    border-top: 1px solid var(--border);
+  }
+  .chips button {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: transparent;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .chips button:hover:not([aria-pressed="true"]) {
+    background: var(--surface-subtle);
+  }
+  .chips button[aria-pressed="true"] {
+    border-color: var(--text);
+    background: var(--text);
+    color: #ffffff;
+  }
   .count {
     margin-left: auto;
     padding-left: 12px;
@@ -276,6 +329,9 @@
     }
     li:last-child {
       grid-column: 1 / -1;
+    }
+    .chips {
+      max-width: none;
     }
   }
 </style>

@@ -88,6 +88,10 @@ export function verdictOf(parcel: { kaek: string; no_use_neighbour_count: number
   return parcel.no_use_neighbour_count > 0 ? "maybe" : null;
 }
 
+export function notedKaeks(): Set<string | null> {
+  return new Set(notesState.notes.map((note) => note.kaek));
+}
+
 function applyNames(rows: Visitor[]): void {
   for (const { id, name } of rows) notesState.names[id] = name;
 }

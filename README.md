@@ -10,6 +10,14 @@ A map opens with every candidate parcel outlined in blue on a grey street map. T
 
 To record the group's call on a parcel, open it and choose YES, MAYBE, or NO. The parcel is then outlined in green, dashed amber, or red, and filled faint green, with amber dots, or faint red. A parcel without a verdict keeps its solid blue outline. The latest choice wins for everyone. To clear it, click the highlighted button again. The legend at the bottom left counts the parcels for each verdict and every note on the map, whether dropped on a spot or attached to a parcel. To hide the parcels with one verdict, such as NO, choose that row in the legend, and choose it again to show them. The filter applies only in your browser and resets when you reload the page. A parcel whose verdict changes to a hidden one leaves the map. A KAEK search for a hidden parcel shows its verdict again.
 
+To narrow the parcels further, choose the chips under the legend's rows. The map then shows only the parcels that match every chip you turned on, and the legend's verdict counts include only those parcels:
+
+- An area chip, such as **300–1,000 m²**, keeps parcels whose area falls in that range. A range includes its lower bound, so a parcel of exactly 300 m² falls in 300–1,000 m². Only one area chip is on at a time.
+- **Has notes** keeps parcels with at least one note.
+- **Single property** keeps parcels with no horizontal and no vertical properties registered. These are not divided into units, though they can still have more than one co-owner.
+
+Like the verdict rows, the chips apply only in your browser and reset when you reload the page. A KAEK search for a parcel that the chips hide turns them all off.
+
 On a phone, the legend is a drawer at the bottom of the screen. To open it, swipe it up or tap its header. To close it, swipe it down or tap the header again.
 
 To find a place, type an address or a parcel's KAEK in the box at the top left and press Enter. An address zooms the map to it and circles it. Addresses are looked up with OpenStreetMap's Nominatim, limited to the municipality, so the box searches only on Enter, as Nominatim's usage policy requires. A KAEK finds only candidate parcels and opens the parcel's popup.
