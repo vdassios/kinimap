@@ -21,6 +21,10 @@
     return `https://maps.ktimatologio.gr/?locale=el#widget_6=center:${x.toFixed(2)}%2C${y.toFixed(2)}%2C102100,level:20`;
   }
 
+  function streetViewLink({ lat, lng }: { lat: number; lng: number }) {
+    return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+  }
+
   const VERDICT_ICONS: Record<Verdict, string> = {
     yes: "M20 6 9 17l-5-5",
     maybe: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.6-2.4 2.3-2.4 2.3M12 16.5h.01",
@@ -121,6 +125,18 @@
     confirmDeleteId = null;
   }
 
+  function externalLinks(parcel: Parcel) {
+    return [
+      {
+        label: "Κτηματολόγιο",
+        href: ktimatologioLink,
+        title: "Opens the Ktimatologio map on this parcel and copies its KAEK",
+        onclick: () => copyKaek(parcel.kaek),
+      },
+      { label: "Street View", href: streetViewLink, title: "Opens Google Street View at the panorama nearest this parcel" },
+    ];
+  }
+
   function formatTime(time: number) {
     return new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   }
@@ -138,16 +154,18 @@
           <span class="copy"><Icon path="M8 8h12v12H8zM16 8V4H4v12h4" size={13} stroke={2.25} /></span>
         {/if}
       </button>
-      <a
-        class="pill"
-        href={latlng && ktimatologioLink(latlng)}
-        target="_blank"
-        rel="noopener noreferrer"
-        title="Opens the Ktimatologio map on this parcel and copies its KAEK"
-        onclick={() => copyKaek(parcel.kaek)}
-      >
-        Κτηματολόγιο ↗
-      </a>
+      <div class="links">
+        {#each externalLinks(parcel) as link (link.label)}
+          <a
+            class="pill"
+            href={latlng && link.href(latlng)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={link.title}
+            onclick={link.onclick}>{link.label} ↗</a
+          >
+        {/each}
+      </div>
     </div>
   </header>
 
@@ -357,6 +375,11 @@
     font-family: var(--font-ui);
     font-size: 11.5px;
     font-weight: 600;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .pill {
     padding: 4px 10px;

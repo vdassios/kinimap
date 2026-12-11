@@ -27,6 +27,8 @@ To find a place, type an address or a parcel's KAEK in the box at the top left a
 
 To check a parcel on the official map, choose **Κτηματολόγιο ↗** in its popup. The Ktimatologio map opens in a new tab, centred on the parcel, and the parcel's KAEK is copied to your clipboard. That map can't select a parcel from its link, so to see the parcel's details, click the parcel in the middle of the map. You can also open the map's search and paste the KAEK.
 
+To see the parcel's facades, street width, and surroundings, choose **Street View ↗** in its popup. Google Street View opens in a new tab at the panorama nearest the point where you clicked the parcel. That panorama can be on a neighbouring street, so turn the view to face the parcel.
+
 There are no accounts. Your visitor colour comes from a random id kept in your browser's `localStorage`. On your first visit the map asks for your name, which everyone sees next to your notes. You can skip it, and the map doesn't ask again in that browser. Your name follows your browser, so it also appears next to your notes on other maps. Anyone with the link can edit or delete any note. A delete asks you to confirm in the note itself. If someone else changes or deletes a note while you edit it, your save is rejected and the popup shows their version. Your text stays in the editor, so you can copy from theirs and save again to replace their version. A delete is rejected the same way if someone changed the note since your popup showed it.
 
 ## Data source
