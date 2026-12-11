@@ -4,8 +4,19 @@ import { visitorId } from "./visitor";
 
 export type { Note, Verdict };
 
+const DELETION = "/delete/";
+const [linkedMapId, linkedToken = ""] = location.hash.slice(1).split(DELETION);
+if (linkedToken) history.replaceState(null, "", `#${linkedMapId}`);
+
+/** The deletion token from a deletion link; the page strips it from the address on load. */
+export const deletionTokenFromLink = linkedToken;
+
+export function deletionLink(mapId: string, token: string): string {
+  return `${location.origin}${location.pathname}#${mapId}${DELETION}${token}`;
+}
+
 export const notesState = $state({
-  mapId: location.hash.slice(1) || null,
+  mapId: linkedMapId || null,
   missing: false,
   deletionToken: "",
   notes: [] as Note[],

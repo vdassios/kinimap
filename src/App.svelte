@@ -5,12 +5,14 @@
   import Icon from "./Icon.svelte";
   import Legend from "./Legend.svelte";
   import DeleteMapDialog from "./DeleteMapDialog.svelte";
+  import DeletionLinkDialog from "./DeletionLinkDialog.svelte";
   import NamePrompt from "./NamePrompt.svelte";
   import NotePopup, { type Parcel } from "./NotePopup.svelte";
   import { NO_FILTERS, passes, type ParcelFilters } from "./filters";
   import {
     changedSinceLastVisit,
     createMap as createMapInstance,
+    deletionTokenFromLink,
     notesState,
     parcelActivity,
     refresh,
@@ -30,7 +32,6 @@
     verdictStyle,
     type Basemap,
   } from "./theme";
-  import TokenDialog from "./TokenDialog.svelte";
   import { colourOf } from "./visitor";
 
   let map: L.Map | undefined;
@@ -43,7 +44,7 @@
   let hiddenVerdicts = $state<(Verdict | null)[]>([]);
   let filters = $state<ParcelFilters>(NO_FILTERS);
   let askName = $state(!localStorage.getItem("nameAsked"));
-  let confirmDelete = $state(false);
+  let confirmDelete = $state(!!deletionTokenFromLink);
   let creating = $state(false);
   let findPlace: ((query: string) => Promise<string>) | undefined;
 
@@ -286,19 +287,14 @@
         </button>
       {/each}
     </div>
-    <div class="icon-buttons card">
-      <button type="button" aria-label="Delete map" title="Delete map" onclick={() => (confirmDelete = true)}>
-        <Icon path="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-      </button>
-    </div>
   </div>
 
   <Legend {parcels} {basemap} bind:open={legendOpen} bind:hidden={hiddenVerdicts} bind:filters />
 
   {#if notesState.deletionToken}
-    <TokenDialog token={notesState.deletionToken} ondone={() => (notesState.deletionToken = "")} />
+    <DeletionLinkDialog token={notesState.deletionToken} ondone={() => (notesState.deletionToken = "")} />
   {:else if confirmDelete}
-    <DeleteMapDialog oncancel={() => (confirmDelete = false)} />
+    <DeleteMapDialog token={deletionTokenFromLink} oncancel={() => (confirmDelete = false)} />
   {:else if askName}
     <NamePrompt ondone={nameDone} />
   {/if}
