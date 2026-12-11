@@ -29,7 +29,7 @@ const PHOTO_PATH = new RegExp(`^/api/notes/(${ENTITY_ID})/photos/(\\d)$`);
 const VERDICT_PATH = new RegExp(`^/api/verdicts/(${ENTITY_ID})$`);
 const VISITOR_PATH = new RegExp(`^/api/visitors/(${ENTITY_ID})$`);
 
-const NEXT_SEQ = "(SELECT COALESCE(MAX(seq), 0) + 1 FROM notes)";
+const nextSeq = (mapParam: string) => `(SELECT COALESCE(MAX(seq), 0) + 1 FROM notes WHERE map_id = ${mapParam})`;
 
 function toHex(bytes: ArrayBuffer | Uint8Array): string {
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -61,7 +61,7 @@ async function deleteMapPhotos(photos: R2Bucket, mapId: string): Promise<void> {
   } while (cursor);
 }
 
-/** Deletes a map, and through foreign keys its notes and verdicts, when the token matches. */
+/** Deletes a map, and through foreign keys its notes, verdicts, and visitors, when the token matches. */
 async function deleteMap({ DB: db, PHOTOS: photos }: Env, mapId: string, request: Request): Promise<Response> {
   const body = await request.json().catch(() => null);
   const token = (body as { token?: unknown } | null)?.token;
@@ -153,7 +153,7 @@ function insertNote(db: D1Database, mapId: string, note: NoteInput, photos: numb
   return db
     .prepare(
       `INSERT INTO notes (id, map_id, kaek, lat, lng, text, visitor, updated_at, photos, seq)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ${NEXT_SEQ}) ON CONFLICT DO NOTHING RETURNING *`,
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ${nextSeq("?2")}) ON CONFLICT DO NOTHING RETURNING *`,
     )
     .bind(note.id, mapId, note.kaek, note.lat, note.lng, note.text, note.visitor, now, photos);
 }
@@ -161,8 +161,8 @@ function insertNote(db: D1Database, mapId: string, note: NoteInput, photos: numb
 function editNote(db: D1Database, mapId: string, note: NoteInput, now: number): D1PreparedStatement {
   return db
     .prepare(
-      `UPDATE notes SET text = ?, visitor = ?, updated_at = ?, seq = ${NEXT_SEQ}
-       WHERE id = ? AND map_id = ? AND seq = ? AND deleted_at IS NULL AND (photos > 0 OR ? <> '') RETURNING *`,
+      `UPDATE notes SET text = ?1, visitor = ?2, updated_at = ?3, seq = ${nextSeq("?5")}
+       WHERE id = ?4 AND map_id = ?5 AND seq = ?6 AND deleted_at IS NULL AND (photos > 0 OR ?7 <> '') RETURNING *`,
     )
     .bind(note.text, note.visitor, now, note.id, mapId, note.seq, note.text.trim());
 }
@@ -214,10 +214,10 @@ async function deleteNote({ DB: db, PHOTOS: photos }: Env, mapId: string, id: st
   const now = Date.now();
   const deleted = await db
     .prepare(
-      `UPDATE notes SET deleted_at = ?, updated_at = ?, seq = ${NEXT_SEQ}
-       WHERE id = ? AND map_id = ? AND seq = ? AND deleted_at IS NULL RETURNING *`,
+      `UPDATE notes SET deleted_at = ?1, updated_at = ?1, seq = ${nextSeq("?3")}
+       WHERE id = ?2 AND map_id = ?3 AND seq = ?4 AND deleted_at IS NULL RETURNING *`,
     )
-    .bind(now, now, id, mapId, seq)
+    .bind(now, id, mapId, seq)
     .first<Note>();
   if (deleted?.photos) {
     await photos.delete(Array.from({ length: deleted.photos }, (_, index) => photoKey(mapId, id, index)));
@@ -251,17 +251,14 @@ async function saveVerdict(db: D1Database, mapId: string, kaek: string, request:
   return Response.json(saved);
 }
 
-/** Lists the names of the visitors who wrote notes on the map. */
+/** Lists the names visitors gave themselves on the map. */
 async function listVisitors(db: D1Database, mapId: string): Promise<Response> {
-  const { results } = await db
-    .prepare("SELECT id, name FROM visitors WHERE id IN (SELECT visitor FROM notes WHERE map_id = ?)")
-    .bind(mapId)
-    .all<Visitor>();
+  const { results } = await db.prepare("SELECT id, name FROM visitors WHERE map_id = ?").bind(mapId).all<Visitor>();
   return Response.json(results);
 }
 
-/** Sets the name a visitor's notes are shown with; the last save wins. */
-async function saveVisitor(db: D1Database, id: string, request: Request): Promise<Response> {
+/** Sets the name a visitor's notes are shown with on the map; the last save wins. */
+async function saveVisitor(db: D1Database, mapId: string, id: string, request: Request): Promise<Response> {
   const body = await request.json().catch(() => null);
   const name = (body as Partial<Visitor> | null)?.name;
   if (typeof name !== "string" || !name.trim() || name.trim().length > NAME_MAX_LENGTH) {
@@ -269,10 +266,10 @@ async function saveVisitor(db: D1Database, id: string, request: Request): Promis
   }
   const saved = await db
     .prepare(
-      `INSERT INTO visitors (id, name) VALUES (?, ?)
-       ON CONFLICT (id) DO UPDATE SET name = excluded.name RETURNING id, name`,
+      `INSERT INTO visitors (map_id, id, name) VALUES (?, ?, ?)
+       ON CONFLICT (map_id, id) DO UPDATE SET name = excluded.name RETURNING id, name`,
     )
-    .bind(id, name.trim())
+    .bind(mapId, id, name.trim())
     .first<Visitor>();
   return Response.json(saved);
 }
@@ -294,7 +291,7 @@ function route(request: Request, env: Env, mapId: string): Promise<Response> | R
   if (kaek && request.method === "PUT") return saveVerdict(db, mapId, kaek, request);
   if (pathname === "/api/visitors" && request.method === "GET") return listVisitors(db, mapId);
   const visitor = VISITOR_PATH.exec(pathname)?.[1];
-  if (visitor && request.method === "PUT") return saveVisitor(db, visitor, request);
+  if (visitor && request.method === "PUT") return saveVisitor(db, mapId, visitor, request);
   return new Response("Not found", { status: 404 });
 }
 
