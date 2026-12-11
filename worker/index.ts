@@ -180,17 +180,23 @@ function route(request: Request, db: D1Database, mapId: string): Promise<Respons
   return new Response("Not found", { status: 404 });
 }
 
+async function handle(request: Request, env: Env): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  if (!pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
+  if (request.headers.get("X-Api-Version") !== String(API_VERSION)) {
+    return new Response("Reload the page", { status: 426 });
+  }
+  if (pathname === "/api/maps" && request.method === "POST") return createMap(env.DB);
+  const mapId = request.headers.get("X-Map-Id") ?? "";
+  const map = MAP_ID.test(mapId) && (await env.DB.prepare("SELECT id FROM maps WHERE id = ?").bind(mapId).first());
+  if (!map) return new Response("No such map", { status: 410 });
+  return route(request, env.DB, mapId);
+}
+
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (!pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
-    if (request.headers.get("X-Api-Version") !== String(API_VERSION)) {
-      return new Response("Reload the page", { status: 426 });
-    }
-    if (pathname === "/api/maps" && request.method === "POST") return createMap(env.DB);
-    const mapId = request.headers.get("X-Map-Id") ?? "";
-    const map = MAP_ID.test(mapId) && (await env.DB.prepare("SELECT id FROM maps WHERE id = ?").bind(mapId).first());
-    if (!map) return new Response("No such map", { status: 410 });
-    return route(request, env.DB, mapId);
+    const response = await handle(request, env);
+    response.headers.set("Cache-Control", "no-store");
+    return response;
   },
 } satisfies ExportedHandler<Env>;
