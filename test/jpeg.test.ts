@@ -1,22 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stripJpegMetadata } from "../worker/jpeg";
-
-const segment = (marker: number, payload: number[]) => [0xff, marker, 0, payload.length + 2, ...payload];
-const ascii = (text: string) => Array.from(text, (char) => char.charCodeAt(0));
-const jpeg = (...parts: number[][]) => new Uint8Array(parts.flat());
-
-const SOI = [0xff, 0xd8];
-const JFIF = segment(0xe0, [...ascii("JFIF\0"), 1, 1, 0, 0, 1, 0, 1, 0, 0]);
-const EXIF = segment(0xe1, ascii("Exif\0\0GPS 37.97N 23.72E"));
-const XMP = segment(0xe1, ascii("http://ns.adobe.com/xap/1.0/\0<x:xmpmeta/>"));
-const ICC = segment(0xe2, ascii("ICC_PROFILE\0\x01\x01"));
-const COMMENT = segment(0xfe, ascii("taken at home"));
-const QUANT = segment(0xdb, [0, 1, 2, 3]);
-const HUFFMAN = segment(0xc4, [0, 1, 0, 0]);
-const FRAME = segment(0xc0, [8, 0, 1, 0, 1, 1, 1, 0x11, 0]);
-const PROGRESSIVE_FRAME = segment(0xc2, [8, 0, 1, 0, 1, 1, 1, 0x11, 0]);
-const SCAN = [...segment(0xda, [1, 1, 0, 0, 0x3f, 0]), 0x12, 0x34];
-const EOI = [0xff, 0xd9];
+import { COMMENT, EOI, EXIF, FRAME, HUFFMAN, ICC, JFIF, PROGRESSIVE_FRAME, QUANT, SCAN, SOI, XMP, ascii, jpeg, segment } from "./jpegs";
 
 describe("stripJpegMetadata", () => {
   it("keeps a bare JFIF header and drops EXIF, XMP, ICC, comments, and anything after the end of the image", () => {

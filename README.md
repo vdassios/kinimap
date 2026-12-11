@@ -120,6 +120,8 @@ To check your changes, run the tests, the type checks, the linter, the format ch
 pnpm test && pnpm typecheck && pnpm lint && pnpm format:check && pnpm build
 ```
 
+The API tests in `test/worker.test.ts` call the Worker directly on an in-memory D1 database and R2 bucket from wrangler's `getPlatformProxy()`, with every migration applied. They need no running server and leave `.wrangler/state` alone. Local D1 runs one write at a time, so the concurrency tests check that parallel writes get unique `seq` values without errors, not how real D1 interleaves them.
+
 To fix the formatting, run:
 
 ```
