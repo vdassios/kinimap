@@ -61,4 +61,20 @@ describe("map sync", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     stop();
   });
+
+  it("keeps the newest verdict when an older save answers last", async () => {
+    const answers: ((response: Response) => void)[] = [];
+    vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => answers.push(resolve)));
+    const { notesState, saveVerdict } = await openMap();
+    const kaek = "050123456789";
+
+    const older = saveVerdict(kaek, "yes");
+    const newer = saveVerdict(kaek, "no");
+    answers[1](Response.json({ kaek, verdict: "no", updated_at: 2, visitor: "me" }));
+    await newer;
+    answers[0](Response.json({ kaek, verdict: "yes", updated_at: 1, visitor: "me" }));
+    await older;
+
+    expect(notesState.verdicts[kaek]).toBe("no");
+  });
 });

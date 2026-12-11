@@ -47,6 +47,7 @@ const known = new Map<string, Note>();
 let cursor = 0;
 let synced = false;
 let verdictSaves = 0;
+const savingVerdicts = new Map<string, number>();
 
 function initMap(mapId: string | null): void {
   known.clear();
@@ -180,7 +181,7 @@ async function sync(): Promise<boolean> {
     const first = !synced;
     apply(notes);
     cursor = notes.at(-1)?.seq ?? cursor;
-    if (verdictSaves === savesBefore) applyVerdicts(verdicts);
+    if (verdictSaves === savesBefore) applyVerdicts(verdicts.filter(({ kaek }) => !savingVerdicts.has(kaek)));
     applyNames(visitors);
     storageSet(lastVisitKey(mapId), String(Date.now()));
     notesState.syncError = "";
@@ -236,12 +237,20 @@ export const fetchPhoto = async (noteId: string, index: number) => (await send(`
 export const deleteNote = (note: Note) =>
   attempt(async () => apply([await call<Note>(`/notes/${note.id}?seq=${note.seq}`, { method: "DELETE" })]));
 
+/** Saves a parcel's verdict; only the answer to the parcel's latest save applies, so overlapping saves keep the newest choice. */
 export const saveVerdict = (kaek: string, verdict: Verdict | null) =>
   attempt(async () => {
-    verdictSaves += 1;
-    applyVerdicts([
-      await call<ParcelVerdict>(`/verdicts/${kaek}`, { method: "PUT", body: JSON.stringify({ verdict, visitor: visitorId }) }),
-    ]);
+    const request = ++verdictSaves;
+    savingVerdicts.set(kaek, request);
+    try {
+      const saved = await call<ParcelVerdict>(`/verdicts/${kaek}`, {
+        method: "PUT",
+        body: JSON.stringify({ verdict, visitor: visitorId }),
+      });
+      if (savingVerdicts.get(kaek) === request) applyVerdicts([saved]);
+    } finally {
+      if (savingVerdicts.get(kaek) === request) savingVerdicts.delete(kaek);
+    }
   });
 
 export const saveName = (name: string) =>
