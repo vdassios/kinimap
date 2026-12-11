@@ -41,7 +41,9 @@
   let selectedKaek = $state<string | null>(null);
   let popupOpen = $state(false);
   let foundAt = $state.raw<L.LatLng | null>(null);
-  let locating = $state(false);
+  let locateMode = $state<"off" | "shown" | "following">("off");
+  let tracking = $derived(locateMode !== "off");
+  let here: L.LatLng | undefined;
   let locateMessage = $state("");
   let legendOpen = $state(matchMedia("(min-width: 640px)").matches);
   let hiddenVerdicts = $state<(Verdict | null)[]>([]);
@@ -60,6 +62,20 @@
     creating = true;
     await createMapInstance();
     creating = false;
+  }
+
+  function stopFollowing() {
+    if (locateMode === "following") locateMode = "shown";
+  }
+
+  function cycleLocateMode() {
+    locateMessage = "";
+    if (locateMode === "following") {
+      locateMode = "off";
+      return;
+    }
+    locateMode = "following";
+    if (here) map?.setView(here, Math.max(map.getZoom(), 18));
   }
 
   function parcelStyle(feature?: GeoJSON.Feature<GeoJSON.Geometry, Parcel>, hovered = false): L.PathOptions {
@@ -227,34 +243,39 @@
 
     const located = L.layerGroup().addTo(leaflet);
     $effect(() => {
-      if (!locating) return;
-      let centred = false;
+      if (!tracking) return;
       const found = ({ latlng, accuracy }: L.LocationEvent) => {
+        const first = !here;
+        here = latlng;
         locateMessage = "";
         located.clearLayers();
         L.circle(latlng, { radius: accuracy, interactive: false, color: LOCATION_COLOUR, weight: 1, fillOpacity: 0.1 }).addTo(located);
         const dot = { pane: "markerPane", interactive: false, fillColor: LOCATION_COLOUR, fillOpacity: 1 };
         L.circleMarker(latlng, { ...dot, radius: 13, stroke: false, fillOpacity: 0.2 }).addTo(located);
         L.circleMarker(latlng, { ...dot, radius: 7, color: "#ffffff", weight: 3 }).addTo(located);
-        if (!centred && !popupOpen) leaflet.setView(latlng, Math.max(leaflet.getZoom(), 18));
-        centred = true;
+        if (locateMode !== "following" || popupOpen) return;
+        if (first) leaflet.setView(latlng, Math.max(leaflet.getZoom(), 18));
+        else leaflet.panTo(latlng);
       };
       const failed = ({ code }: L.ErrorEvent) => {
         if (code === 1) locateMessage = "Location access is blocked. Allow it in your browser's site settings.";
         else if (code === 0) locateMessage = "This browser can't share your location.";
         else locateMessage = "Waiting for your location…";
-        if (code < 2) locating = false;
+        if (code < 2) locateMode = "off";
       };
       leaflet.on("locationfound", found).on("locationerror", failed);
       leaflet.locate({ watch: true, enableHighAccuracy: true });
       return () => {
         leaflet.stopLocate().off("locationfound", found).off("locationerror", failed);
         located.clearLayers();
+        here = undefined;
       };
     });
+    leaflet.on("dragstart", stopFollowing);
 
     findPlace = async (query) => {
       foundAt = null;
+      stopFollowing();
       const kaek = query.replace(/\s/g, "");
       if (/^\d{12}$/.test(kaek)) {
         const parcel = candidates.getLayers().find((layer) => (layer as L.Polygon).feature?.properties.kaek === kaek);
@@ -312,12 +333,10 @@
       <button type="button" aria-label="Zoom out" disabled={popupOpen} onclick={() => map?.zoomOut()}><Icon path="M5 12h14" /></button>
       <button
         type="button"
-        aria-label="Show my location"
-        aria-pressed={locating}
-        onclick={() => {
-          locateMessage = "";
-          locating = !locating;
-        }}><Icon path="M12 2v3M12 19v3M2 12h3M19 12h3M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" /></button
+        class="locate {locateMode}"
+        aria-label={{ off: "Show my location", shown: "Follow my location", following: "Stop showing my location" }[locateMode]}
+        disabled={popupOpen}
+        onclick={cycleLocateMode}><Icon path="M3 11 22 2l-9 19-2-8-8-2Z" /></button
       >
     </div>
     <div class="basemaps card" role="group" aria-label="Basemap">
@@ -405,8 +424,12 @@
   .icon-buttons button + button {
     border-top: 1px solid var(--border);
   }
-  .icon-buttons button[aria-pressed="true"] {
+  .locate.shown,
+  .locate.following {
     color: var(--accent);
+  }
+  .locate.following :global(svg) {
+    fill: currentColor;
   }
   .icon-buttons button:disabled {
     color: var(--text-muted);
