@@ -3,6 +3,7 @@ import type { Env } from "./env";
 import { HttpError, text } from "./http";
 import { createMap, deleteMap } from "./routes/maps";
 import { deleteNote, getPhoto, listNotes, saveNote } from "./routes/notes";
+import { sync } from "./routes/sync";
 import { listVerdicts, saveVerdict } from "./routes/verdicts";
 import { listVisitors, saveVisitor } from "./routes/visitors";
 
@@ -25,6 +26,7 @@ const ID = ENTITY_ID_RE.source.slice(1, -1);
 const ROUTES: Route[] = [
   { path: /^\/api\/maps$/, mapless: true, methods: { POST: ({ env }) => createMap(env.DB) } },
   { path: /^\/api\/map$/, methods: { DELETE: ({ env, mapId, request }) => deleteMap(env, mapId, request) } },
+  { path: /^\/api\/sync$/, methods: { GET: ({ env, mapId, url }) => sync(env.DB, mapId, url.searchParams.get("since")) } },
   {
     path: /^\/api\/notes$/,
     methods: { GET: ({ env, mapId, url }) => listNotes(env.DB, mapId, url.searchParams.get("since")) },

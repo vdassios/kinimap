@@ -2,12 +2,11 @@ import type { ParcelVerdict } from "../../shared/protocol";
 import { json, text } from "../http";
 import { parseJsonBody, parseVerdict } from "../validation";
 
+export const selectVerdicts = (db: D1Database, mapId: string) =>
+  db.prepare("SELECT kaek, verdict, updated_at, visitor FROM verdicts WHERE map_id = ?").bind(mapId);
+
 export async function listVerdicts(db: D1Database, mapId: string): Promise<Response> {
-  const { results } = await db
-    .prepare("SELECT kaek, verdict, updated_at, visitor FROM verdicts WHERE map_id = ?")
-    .bind(mapId)
-    .all<ParcelVerdict>();
-  return json(results);
+  return json((await selectVerdicts(db, mapId).all<ParcelVerdict>()).results);
 }
 
 /** Sets a parcel's verdict, or clears it with `null`, and records who changed it when; the last save wins. */
