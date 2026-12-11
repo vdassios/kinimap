@@ -2,12 +2,13 @@
   import type * as L from "leaflet";
   import Icon from "./Icon.svelte";
   import { LOCATE, MINUS, PLUS, USER } from "./icons";
+  import type { LocateMode } from "./map/locate";
   import { BASEMAPS, type Basemap } from "./theme";
 
   interface Props {
     map: L.Map | undefined;
     popupOpen: boolean;
-    locateMode: "off" | "shown" | "following";
+    locateMode: LocateMode;
     locateMessage: string;
     basemap: Basemap;
     onlocate: () => void;
