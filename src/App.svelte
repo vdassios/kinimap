@@ -58,6 +58,7 @@
 
   function createMap(node: HTMLDivElement) {
     const leaflet = L.map(node, { zoomControl: false }).setView([37.9838, 23.7275], 14);
+    leaflet.attributionControl.getContainer()!.tabIndex = 0;
     map = leaflet;
 
     const tiles = Object.fromEntries(
