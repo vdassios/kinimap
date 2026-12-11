@@ -138,6 +138,24 @@ textarea {
   font-weight: 600;
 }
 
+.notice {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--danger);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: var(--danger-subtle);
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.photo-strip {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding-bottom: 2px;
+  overflow-x: auto;
+}
+
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
