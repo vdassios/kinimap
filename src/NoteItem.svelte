@@ -61,7 +61,7 @@
 
   function cancelOnEscape(event: KeyboardEvent) {
     if (event.key !== "Escape") return;
-    event.stopPropagation();
+    event.preventDefault();
     confirming = false;
   }
 

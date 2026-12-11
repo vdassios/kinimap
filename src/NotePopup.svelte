@@ -1,6 +1,9 @@
 <script lang="ts">
   import { tick } from "svelte";
   import type { Parcel } from "../shared/parcel";
+  import Icon from "./Icon.svelte";
+  import { CLOSE } from "./icons";
+  import { modal } from "./modal";
   import NoteComposer from "./NoteComposer.svelte";
   import NoteItem from "./NoteItem.svelte";
   import { notesState, type Note } from "./notes.svelte";
@@ -46,6 +49,10 @@
     return () => (notesState.unsaved = false);
   });
 
+  function dismiss() {
+    if (!notesState.unsaved) onclose();
+  }
+
   function view(photos: (string | Promise<string>)[], index: number) {
     viewing = photos;
     viewingIndex = index;
@@ -58,38 +65,69 @@
   }
 </script>
 
-<div class="popup">
-  {#if parcel}
-    <ParcelDetails {parcel} {latlng} />
-  {/if}
+<dialog {@attach modal(dismiss)} aria-label={parcel ? `ΚΑΕΚ ${parcel.kaek}` : "Note"}>
+  <button type="button" class="btn btn-quiet close" aria-label="Close" onclick={onclose}><Icon path={CLOSE} size={18} /></button>
+  <div class="popup card" class:pin={!parcel}>
+    {#if parcel}
+      <ParcelDetails {parcel} {latlng} />
+    {/if}
 
-  {#if shown.length}
-    <ul class="notes" bind:this={notesList}>
-      {#each shown as note (note.id)}
-        <NoteItem {note} bind:editing bind:editText onview={view} />
-      {/each}
-    </ul>
-  {/if}
+    {#if shown.length}
+      <ul class="notes" bind:this={notesList}>
+        {#each shown as note (note.id)}
+          <NoteItem {note} bind:editing bind:editText onview={view} />
+        {/each}
+      </ul>
+    {/if}
 
-  {#if place}
-    <NoteComposer {place} bind:draft bind:pending onview={view} onadded={added} />
-  {/if}
-
+    {#if place}
+      <NoteComposer {place} bind:draft bind:pending onview={view} onadded={added} />
+    {/if}
+  </div>
   {#if viewing}
     <PhotoLightbox photos={viewing} bind:index={viewingIndex} onclose={() => (viewing = null)} />
   {/if}
-</div>
+</dialog>
 
 <style>
+  dialog {
+    width: min(360px, calc(100% - 32px));
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    overflow: visible;
+  }
+  dialog::backdrop {
+    background: rgba(20, 23, 26, 0.35);
+  }
   .popup {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 14px;
-    max-height: var(--popup-max-height);
+    max-height: calc(100dvh - 32px);
     padding: 16px;
     overflow-y: auto;
     overscroll-behavior: contain;
     font-size: 13px;
+    line-height: 1.45;
+  }
+  .popup :global(p) {
+    margin: 0;
+  }
+  .pin {
+    padding-top: 48px;
+  }
+  .close {
+    position: absolute;
+    z-index: 1;
+    top: 10px;
+    right: 10px;
+    width: 32px;
+    padding: 0;
   }
   .popup > :global(*) {
     flex-shrink: 0;
@@ -107,6 +145,14 @@
     list-style: none;
   }
   @media (max-width: 639px) {
+    dialog {
+      width: 100%;
+      margin-bottom: 0;
+    }
+    .popup {
+      border-bottom: 0;
+      border-radius: var(--radius-card) var(--radius-card) 0 0;
+    }
     .notes {
       flex-shrink: 0;
       max-height: none;

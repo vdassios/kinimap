@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as L from "leaflet";
-  import { flushSync, mount, unmount, untrack, type ComponentProps } from "svelte";
+  import { flushSync, untrack, type ComponentProps } from "svelte";
   import { geocode } from "./geocode";
   import Icon from "./Icon.svelte";
   import { CLOSE, LOCATE, MINUS, PLUS, USER } from "./icons";
@@ -41,8 +41,9 @@
   let map: L.Map | undefined;
   let basemap = $state<Basemap>("map");
   let parcels = $state.raw<Parcel[]>([]);
-  let selectedKaek = $state<string | null>(null);
-  let popupOpen = $state(false);
+  let activePopup = $state.raw<Omit<ComponentProps<typeof NotePopup>, "onclose"> | null>(null);
+  const popupOpen = $derived(activePopup !== null);
+  const selectedKaek = $derived(activePopup?.parcel?.kaek ?? null);
   let foundAt = $state.raw<L.LatLng | null>(null);
   let locateMode = $state<"off" | "shown" | "following">("off");
   let tracking = $derived(locateMode !== "off");
@@ -86,6 +87,12 @@
     if (here) map?.setView(here, Math.max(map.getZoom(), 18));
   }
 
+  function openPopup(popup: NonNullable<typeof activePopup>, latlng: L.LatLng) {
+    activePopup = popup;
+    map?.panTo(latlng);
+    if (matchMedia("(max-width: 639px)").matches) legendOpen = false;
+  }
+
   function parcelStyle(feature?: GeoJSON.Feature<GeoJSON.Geometry, Parcel>, hovered = false): L.PathOptions {
     const style = verdictStyle(feature ? verdictOf(feature.properties) : null, basemap);
     const selected = feature !== undefined && feature.properties.kaek === selectedKaek;
@@ -101,69 +108,6 @@
   function createMap(node: HTMLDivElement) {
     const leaflet = L.map(node, { zoomControl: false }).setView([37.9838, 23.7275], 14);
     map = leaflet;
-
-    let popup: ReturnType<typeof mount> | undefined;
-    let resizeObserver: ResizeObserver | undefined;
-    function lockMap(locked: boolean) {
-      for (const handler of [leaflet.dragging, leaflet.touchZoom, leaflet.doubleClickZoom, leaflet.scrollWheelZoom, leaflet.boxZoom]) {
-        if (locked) handler.disable();
-        else handler.enable();
-      }
-      popupOpen = locked;
-    }
-    function bandBetweenOverlays(columnWidth: number) {
-      const margin = 12;
-      const area = node.getBoundingClientRect();
-      const columnLeft = area.left + (area.width - columnWidth) / 2;
-      let top = area.top;
-      let bottom = area.bottom;
-      for (const overlay of node.parentElement!.children) {
-        const box = overlay.getBoundingClientRect();
-        if (overlay === node || box.height === 0) continue;
-        if (box.right <= columnLeft || box.left >= columnLeft + columnWidth) continue;
-        if (box.top + box.height / 2 < area.top + area.height / 2) top = Math.max(top, box.bottom);
-        else bottom = Math.min(bottom, box.top);
-      }
-      return { top: top + margin, height: bottom - top - 2 * margin };
-    }
-    leaflet.on("popupclose", () => {
-      resizeObserver?.disconnect();
-      if (popup) unmount(popup);
-      popup = undefined;
-      selectedKaek = null;
-      lockMap(false);
-    });
-    function openPopup(latlng: L.LatLng, props: Omit<ComponentProps<typeof NotePopup>, "onclose">) {
-      if (popup) {
-        if (!notesState.unsaved) leaflet.closePopup();
-        return false;
-      }
-      const content = document.createElement("div");
-      if (matchMedia("(max-width: 639px)").matches) {
-        legendOpen = false;
-        flushSync();
-      }
-      popup = mount(NotePopup, { target: content, props: { ...props, onclose: () => leaflet.closePopup() } });
-      content.addEventListener("click", (event) => event.stopPropagation());
-      const leafletPopup = L.popup({ minWidth: 300, maxWidth: 360, closeOnClick: false, autoPan: false })
-        .setLatLng(latlng)
-        .setContent(content)
-        .openOn(leaflet);
-      lockMap(true);
-      const popupElement = leafletPopup.getElement()!;
-      const band = bandBetweenOverlays(popupElement.offsetWidth);
-      const tipHeight = popupElement.offsetHeight - content.offsetHeight;
-      content.style.setProperty("--popup-max-height", `${band.height - tipHeight}px`);
-      resizeObserver = new ResizeObserver(() => {
-        const box = popupElement.getBoundingClientRect();
-        const area = node.getBoundingClientRect();
-        const centerX = area.left + area.width / 2;
-        const centerY = band.top + band.height / 2;
-        leaflet.panBy([box.left + box.width / 2 - centerX, box.top + box.height / 2 - centerY]);
-      });
-      resizeObserver.observe(content);
-      return true;
-    }
 
     const searchAreaLayer = L.geoJSON(undefined, {
       interactive: false,
@@ -191,10 +135,8 @@
       onEachFeature: (feature, layer) => {
         const path = layer as L.Path;
         path.on("click", (event) => {
-          if (openPopup(event.latlng, { parcel: feature.properties, latlng: event.latlng })) {
-            selectedKaek = feature.properties.kaek;
-            path.bringToFront();
-          }
+          openPopup({ parcel: feature.properties, latlng: event.latlng }, event.latlng);
+          path.bringToFront();
         });
         path.on("mouseover", () => path.setStyle(parcelStyle(feature, true)));
         path.on("mouseout", () => path.setStyle(parcelStyle(feature)));
@@ -235,7 +177,7 @@
         marker
           .on("mouseover", () => marker.setRadius(9))
           .on("mouseout", () => marker.setRadius(7))
-          .on("click", () => openPopup(marker.getLatLng(), { markerId: note.id }))
+          .on("click", () => openPopup({ markerId: note.id }, marker.getLatLng()))
           .addTo(markers);
       }
     });
@@ -296,7 +238,6 @@
         flushSync();
         const bounds = (parcel as L.Polygon).getBounds();
         leaflet.fitBounds(bounds, { maxZoom: 19, animate: false });
-        leaflet.closePopup();
         parcel.fire("click", { latlng: bounds.getCenter() });
         return "";
       }
@@ -307,7 +248,7 @@
       return "";
     };
 
-    leaflet.on("click", (event) => openPopup(event.latlng, { latlng: event.latlng }));
+    leaflet.on("click", (event) => openPopup({ latlng: event.latlng }, event.latlng));
     return () => {
       leaflet.remove();
       map = undefined;
@@ -357,6 +298,10 @@
   </div>
 
   <Legend {parcels} {basemap} bind:open={legendOpen} bind:hidden={hiddenVerdicts} bind:filters />
+
+  {#if activePopup}
+    <NotePopup {...activePopup} onclose={() => (activePopup = null)} />
+  {/if}
 
   {#if notesState.createdDeletionToken}
     <DeletionLinkDialog token={notesState.createdDeletionToken} ondone={() => (notesState.createdDeletionToken = "")} />

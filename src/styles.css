@@ -175,47 +175,6 @@ textarea {
   touch-action: none;
 }
 
-.leaflet-popup-content-wrapper {
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow);
-}
-
-.leaflet-popup-content {
-  max-width: calc(100vw - 34px);
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.leaflet-popup-content p {
-  margin: 0;
-}
-
-.leaflet-popup-tip {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  box-shadow: none;
-}
-
-.leaflet-container a.leaflet-popup-close-button {
-  top: 10px;
-  right: 10px;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-control);
-  color: var(--text-muted);
-  font: 400 20px/28px var(--font-ui);
-}
-
-.leaflet-container a.leaflet-popup-close-button:hover {
-  background: var(--surface-subtle);
-  color: var(--text);
-}
-
 .leaflet-control-attribution.leaflet-control {
   max-width: calc(100vw - 240px);
   margin: 0 8px 8px 0;
