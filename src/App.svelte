@@ -138,12 +138,12 @@
         return false;
       }
       const content = document.createElement("div");
-      content.addEventListener("click", (event) => event.stopPropagation());
       if (matchMedia("(max-width: 639px)").matches) {
         legendOpen = false;
         flushSync();
       }
       popup = mount(NotePopup, { target: content, props: { ...props, onclose: () => leaflet.closePopup() } });
+      content.addEventListener("click", (event) => event.stopPropagation());
       const leafletPopup = L.popup({ minWidth: 300, maxWidth: 360, closeOnClick: false, autoPan: false })
         .setLatLng(latlng)
         .setContent(content)
