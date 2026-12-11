@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import { CLOSE } from "./icons";
 
   let { src, onopen, onremove }: { src: string; onopen: () => void; onremove?: () => void } = $props();
 </script>
@@ -10,7 +11,7 @@
   </button>
   {#if onremove}
     <button type="button" class="remove" aria-label="Remove photo" onclick={onremove}>
-      <Icon path="M18 6 6 18M6 6l12 12" size={12} stroke={2.5} />
+      <Icon path={CLOSE} size={12} stroke={2.5} />
     </button>
   {/if}
 </span>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import { CHEVRON_LEFT, CHEVRON_RIGHT, CLOSE } from "./icons";
 
   let {
     photos,
@@ -30,11 +31,11 @@
     <p>Couldn't load this photo.</p>
   {/await}
   <form method="dialog">
-    <button class="close" aria-label="Close"><Icon path="M18 6 6 18M6 6l12 12" size={20} /></button>
+    <button class="close" aria-label="Close"><Icon path={CLOSE} size={20} /></button>
   </form>
   {#if photos.length > 1}
-    <button type="button" class="prev" aria-label="Previous photo" onclick={() => step(-1)}><Icon path="m15 18-6-6 6-6" size={20} /></button>
-    <button type="button" class="next" aria-label="Next photo" onclick={() => step(1)}><Icon path="m9 18 6-6-6-6" size={20} /></button>
+    <button type="button" class="prev" aria-label="Previous photo" onclick={() => step(-1)}><Icon path={CHEVRON_LEFT} size={20} /></button>
+    <button type="button" class="next" aria-label="Next photo" onclick={() => step(1)}><Icon path={CHEVRON_RIGHT} size={20} /></button>
   {/if}
 </dialog>
 

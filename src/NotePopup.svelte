@@ -11,22 +11,12 @@
   function streetViewLink({ lat, lng }: { lat: number; lng: number }) {
     return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
   }
-
-  const VERDICT_ICONS: Record<Verdict, string> = {
-    yes: "M20 6 9 17l-5-5",
-    maybe: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.6-2.4 2.3-2.4 2.3M12 16.5h.01",
-    no: "M18 6 6 18M6 6l12 12",
-  };
-
-  const IMAGE_ICON =
-    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM21 15l-3.09-3.09a2 2 0 0 0-2.82 0L6 21";
-  const CAMERA_ICON =
-    "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3ZM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z";
 </script>
 
 <script lang="ts">
   import { tick } from "svelte";
   import Icon from "./Icon.svelte";
+  import { CAMERA, CHECK, COPY, IMAGE, VERDICT_ICONS } from "./icons";
   import {
     deleteNote,
     notesState,
@@ -211,9 +201,9 @@
       <button type="button" class="kaek mono" onclick={() => copyKaek(parcel.kaek)} aria-label="Copy KAEK {parcel.kaek}">
         {parcel.kaek}
         {#if copied}
-          <span class="copied"><Icon path="M20 6 9 17l-5-5" size={13} stroke={2.25} /> Copied</span>
+          <span class="copied"><Icon path={CHECK} size={13} stroke={2.25} /> Copied</span>
         {:else}
-          <span class="copy"><Icon path="M8 8h12v12H8zM16 8V4H4v12h4" size={13} stroke={2.25} /></span>
+          <span class="copy"><Icon path={COPY} size={13} stroke={2.25} /></span>
         {/if}
       </button>
       <div class="links">
@@ -374,8 +364,8 @@
       aria-label={parcel ? "Add a note" : "Add note here"}
     ></textarea>
     <div class="row">
-      {@render photoPicker("Attach photos", IMAGE_ICON)}
-      {@render photoPicker("Take a photo", CAMERA_ICON, "environment")}
+      {@render photoPicker("Attach photos", IMAGE)}
+      {@render photoPicker("Take a photo", CAMERA, "environment")}
       <button type="button" class="btn btn-primary add" onclick={add} disabled={adding || (!draft.trim() && !pending.length)}>
         {adding ? "Adding…" : "Add note"}
       </button>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
+  import { CLOSE, SEARCH } from "./icons";
 
   let { find, onclear }: { find: (query: string) => Promise<string>; onclear: () => void } = $props();
 
@@ -29,12 +30,12 @@
 
 <form class="search" role="search" onsubmit={search}>
   <div class="search-bar card">
-    <span class="search-icon"><Icon path="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Zm9 3-4.35-4.35" /></span>
+    <span class="search-icon"><Icon path={SEARCH} /></span>
     <input type="search" bind:value={query} placeholder="Address or KAEK" aria-label="Address or KAEK" enterkeyhint="search" />
     {#if searching}
       <span class="spinner" role="status" aria-label="Searching"></span>
     {:else if query}
-      <button type="button" class="clear" aria-label="Clear search" onclick={clear}><Icon path="M18 6 6 18M6 6l12 12" size={14} /></button>
+      <button type="button" class="clear" aria-label="Clear search" onclick={clear}><Icon path={CLOSE} size={14} /></button>
     {/if}
   </div>
   {#if message}<p class="search-message card" role="status">{message}</p>{/if}

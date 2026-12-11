@@ -1,6 +1,7 @@
 <script lang="ts">
   import { AREA_RANGES, passes, type ParcelFilters } from "./filters";
   import Icon from "./Icon.svelte";
+  import { CHEVRON_UP } from "./icons";
   import type { Parcel } from "../shared/parcel";
   import { notesState, parcelActivity, verdictOf, type Verdict } from "./notes.svelte";
   import { verdictStyle, type Basemap } from "./theme";
@@ -95,7 +96,7 @@
 >
   <button type="button" class="legend-toggle" aria-expanded={open} bind:this={header} onclick={() => (open = !open)}>
     Legend
-    <span class="chevron" class:open><Icon path="m6 15 6-6 6 6" size={14} /></span>
+    <span class="chevron" class:open><Icon path={CHEVRON_UP} size={14} /></span>
   </button>
   <div class="body" inert={!open}>
     <ul>

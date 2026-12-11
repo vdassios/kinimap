@@ -3,6 +3,7 @@
   import { flushSync, mount, unmount, untrack, type ComponentProps } from "svelte";
   import { geocode } from "./geocode";
   import Icon from "./Icon.svelte";
+  import { CLOSE, LOCATE, MINUS, PLUS } from "./icons";
   import Legend from "./Legend.svelte";
   import DeleteMapDialog from "./DeleteMapDialog.svelte";
   import DeletionLinkDialog from "./DeletionLinkDialog.svelte";
@@ -334,14 +335,14 @@
 
   <div class="controls">
     <div class="icon-buttons card">
-      <button type="button" aria-label="Zoom in" disabled={popupOpen} onclick={() => map?.zoomIn()}><Icon path="M12 5v14M5 12h14" /></button>
-      <button type="button" aria-label="Zoom out" disabled={popupOpen} onclick={() => map?.zoomOut()}><Icon path="M5 12h14" /></button>
+      <button type="button" aria-label="Zoom in" disabled={popupOpen} onclick={() => map?.zoomIn()}><Icon path={PLUS} /></button>
+      <button type="button" aria-label="Zoom out" disabled={popupOpen} onclick={() => map?.zoomOut()}><Icon path={MINUS} /></button>
       <button
         type="button"
         class="locate {locateMode}"
         aria-label={{ off: "Show my location", shown: "Follow my location", following: "Stop showing my location" }[locateMode]}
         disabled={popupOpen}
-        onclick={cycleLocateMode}><Icon path="M3 11 22 2l-9 19-2-8-8-2Z" /></button
+        onclick={cycleLocateMode}><Icon path={LOCATE} /></button
       >
     </div>
     <div class="basemaps card" role="group" aria-label="Basemap">
@@ -391,7 +392,7 @@
   <div class="error card" role="alert">
     <span>{notesState.syncError}</span>
     <button type="button" class="btn btn-quiet" aria-label="Dismiss" onclick={() => (notesState.syncError = "")}>
-      <Icon path="M18 6 6 18M6 6l12 12" />
+      <Icon path={CLOSE} />
     </button>
   </div>
 {/if}
