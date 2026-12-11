@@ -1,12 +1,12 @@
 <script lang="ts">
   import Dialog from "./Dialog.svelte";
   import { NAME_MAX_LENGTH } from "../shared/protocol";
-  import { saveName } from "./notes.svelte";
-  import { setSavedVisitorName } from "./visitor";
+  import { notesState, saveName } from "./notes.svelte";
+  import { savedVisitorName, setSavedVisitorName, visitorId } from "./visitor";
 
-  let { ondone }: { ondone: () => void } = $props();
+  let { editing = false, ondone }: { editing?: boolean; ondone: () => void } = $props();
 
-  let name = $state("");
+  let name = $state(savedVisitorName() ?? notesState.names[visitorId] ?? "");
   let saving = $state(false);
   let error = $state("");
 
@@ -23,7 +23,7 @@
   }
 </script>
 
-<Dialog title="What's your name?" onsubmit={submit}>
+<Dialog title={editing ? "Change your name" : "What's your name?"} onsubmit={submit} oncancel={ondone}>
   <p>Everyone with the link sees it next to your notes.</p>
   <input
     class="field"
@@ -35,9 +35,9 @@
   />
   {#if error}<p class="form-error" role="alert">{error}</p>{/if}
   <div class="row">
-    <button type="button" class="btn btn-quiet" onclick={ondone}>Skip</button>
+    <button type="button" class="btn btn-quiet" onclick={ondone}>{editing ? "Cancel" : "Skip"}</button>
     <button type="submit" class="btn btn-primary" disabled={!name.trim() || saving}>
-      {saving ? "Saving…" : "Continue"}
+      {saving ? "Saving…" : editing ? "Save" : "Continue"}
     </button>
   </div>
 </Dialog>

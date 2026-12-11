@@ -14,6 +14,7 @@ export const CAMERA =
   "M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3ZM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z";
 export const CHEVRON_UP = "m6 15 6-6 6 6";
 export const CHEVRON_LEFT = "m15 18-6-6 6-6";
+export const USER = "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z";
 export const CHEVRON_RIGHT = "m9 18 6-6-6-6";
 
 export const VERDICT_ICONS: Record<Verdict, string> = { yes: CHECK, maybe: QUESTION, no: CLOSE };

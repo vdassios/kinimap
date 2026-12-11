@@ -3,7 +3,7 @@
   import { flushSync, mount, unmount, untrack, type ComponentProps } from "svelte";
   import { geocode } from "./geocode";
   import Icon from "./Icon.svelte";
-  import { CLOSE, LOCATE, MINUS, PLUS } from "./icons";
+  import { CLOSE, LOCATE, MINUS, PLUS, USER } from "./icons";
   import Legend from "./Legend.svelte";
   import DeleteMapDialog from "./DeleteMapDialog.svelte";
   import DeletionLinkDialog from "./DeletionLinkDialog.svelte";
@@ -51,7 +51,7 @@
   let legendOpen = $state(matchMedia("(min-width: 640px)").matches);
   let hiddenVerdicts = $state<(Verdict | null)[]>([]);
   let filters = $state<ParcelFilters>(NO_FILTERS);
-  let askName = $state(!hasBeenAskedName());
+  let namePrompt = $state<"first" | "edit" | null>(hasBeenAskedName() ? null : "first");
   let creating = $state(false);
   let createError = $state("");
   let findPlace: ((query: string) => Promise<string>) | undefined;
@@ -62,7 +62,7 @@
 
   function nameDone() {
     markNameAsked();
-    askName = false;
+    namePrompt = null;
   }
 
   async function create() {
@@ -344,6 +344,7 @@
         disabled={popupOpen}
         onclick={cycleLocateMode}><Icon path={LOCATE} /></button
       >
+      <button type="button" aria-label="Edit display name" onclick={() => (namePrompt = "edit")}><Icon path={USER} /></button>
     </div>
     <div class="basemaps card" role="group" aria-label="Basemap">
       {#each BASEMAPS as name (name)}
@@ -361,8 +362,8 @@
     <DeletionLinkDialog token={notesState.createdDeletionToken} ondone={() => (notesState.createdDeletionToken = "")} />
   {:else if notesState.pendingDeleteToken}
     <DeleteMapDialog token={notesState.pendingDeleteToken} oncancel={() => (notesState.pendingDeleteToken = "")} />
-  {:else if askName}
-    <NamePrompt ondone={nameDone} />
+  {:else if namePrompt}
+    <NamePrompt editing={namePrompt === "edit"} ondone={nameDone} />
   {/if}
 {:else}
   <main class="home">
