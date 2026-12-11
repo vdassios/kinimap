@@ -54,7 +54,7 @@
           <circle cx="11" cy="7" r="5" fill={colourOf(visitorId)} stroke="#ffffff" stroke-width="2" />
         </svg>
         <span>Notes on the map</span>
-        <span class="count mono">{notesState.notes.filter((note) => note.lat !== null).length}</span>
+        <span class="count mono">{notesState.notes.length}</span>
       </li>
     </ul>
   {/if}
