@@ -28,4 +28,9 @@ export interface Visitor {
 
 export const NAME_MAX_LENGTH = 40;
 
+export interface CreatedMap {
+  id: string;
+  token: string;
+}
+
 export const API_VERSION = 3;

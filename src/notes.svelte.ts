@@ -1,11 +1,12 @@
-import { API_VERSION, type Note, type NoteInput, type ParcelVerdict, type Verdict, type Visitor } from "./note";
+import { API_VERSION, type CreatedMap, type Note, type NoteInput, type ParcelVerdict, type Verdict, type Visitor } from "./note";
 import { visitorId } from "./visitor";
 
 export type { Note, Verdict };
 
-export const mapKey = readKey();
-
 export const notesState = $state({
+  mapId: location.hash.slice(1) || null,
+  missing: false,
+  deletionToken: "",
   notes: [] as Note[],
   verdicts: {} as Record<string, Verdict | null>,
   names: {} as Record<string, string>,
@@ -26,25 +27,23 @@ class Conflict extends Error {
   }
 }
 
-function readKey(): string | null {
-  const fromLink = new URLSearchParams(location.hash.slice(1)).get("k");
-  if (fromLink) localStorage.setItem("mapKey", fromLink);
-  return localStorage.getItem("mapKey");
-}
-
-/** Sends an API request; after a 426 it reloads the page, or, with unsaved text, stops sending requests. */
+/** Sends an API request; after a 426 it reloads the page, or, with unsaved text, stops sending requests. A 410 marks the map missing. */
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (notesState.outdated) throw new Error(OUTDATED);
   const response = await fetch(`/api${path}`, {
     ...init,
-    headers: { "X-Map-Key": mapKey ?? "", "X-Api-Version": String(API_VERSION) },
+    headers: { "X-Map-Id": notesState.mapId ?? "", "X-Api-Version": String(API_VERSION) },
   });
   if (response.status === 426) {
     notesState.outdated = true;
     if (!notesState.unsaved) location.reload();
     throw new Error(OUTDATED);
   }
-  if (response.status === 401) throw new Error("The key in your link is not valid.");
+  if (response.status === 410) {
+    notesState.missing = true;
+    throw new Error("No map at this link.");
+  }
+  if (response.status === 403) throw new Error("That token doesn't match this map.");
   if (response.status === 409) throw new Conflict(await response.json());
   if (!response.ok) throw new Error(`The server answered ${response.status}.`);
   return response.json();
@@ -122,4 +121,18 @@ export const saveVerdict = (kaek: string, verdict: Verdict | null) =>
 export const saveName = (name: string) =>
   attempt(async () => {
     applyNames([await call<Visitor>(`/visitors/${visitorId}`, { method: "PUT", body: JSON.stringify({ name }) })]);
+  });
+
+export const createMap = () =>
+  attempt(async () => {
+    const { id, token } = await call<CreatedMap>("/maps", { method: "POST" });
+    history.pushState(null, "", `#${id}`);
+    notesState.mapId = id;
+    notesState.deletionToken = token;
+  });
+
+export const deleteMap = (token: string) =>
+  attempt(async () => {
+    await call("/map", { method: "DELETE", body: JSON.stringify({ token }) });
+    location.replace(location.pathname);
   });

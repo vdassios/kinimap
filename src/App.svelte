@@ -4,9 +4,10 @@
   import { geocode } from "./geocode";
   import Icon from "./Icon.svelte";
   import Legend from "./Legend.svelte";
+  import DeleteMapDialog from "./DeleteMapDialog.svelte";
   import NamePrompt from "./NamePrompt.svelte";
   import NotePopup, { type Parcel } from "./NotePopup.svelte";
-  import { mapKey, notesState, refresh, verdictOf } from "./notes.svelte";
+  import { createMap as createMapInstance, notesState, refresh, verdictOf } from "./notes.svelte";
   import Search from "./Search.svelte";
   import {
     BASEMAPS,
@@ -20,6 +21,7 @@
     verdictStyle,
     type Basemap,
   } from "./theme";
+  import TokenDialog from "./TokenDialog.svelte";
   import { colourOf } from "./visitor";
 
   let map: L.Map | undefined;
@@ -30,11 +32,19 @@
   let foundAt = $state.raw<L.LatLng | null>(null);
   let legendOpen = $state(matchMedia("(min-width: 640px)").matches);
   let askName = $state(!localStorage.getItem("nameAsked"));
+  let confirmDelete = $state(false);
+  let creating = $state(false);
   let findPlace: ((query: string) => Promise<string>) | undefined;
 
   function nameDone() {
     localStorage.setItem("nameAsked", "1");
     askName = false;
+  }
+
+  async function create() {
+    creating = true;
+    await createMapInstance();
+    creating = false;
   }
 
   function parcelStyle(feature?: GeoJSON.Feature<GeoJSON.Geometry, Parcel>, hovered = false): L.PathOptions {
@@ -223,7 +233,7 @@
   }
 </script>
 
-{#if mapKey}
+{#if notesState.mapId && !notesState.missing}
   <svg class="patterns" aria-hidden="true">
     <pattern id="maybe-dots" width="8" height="8" patternUnits="userSpaceOnUse">
       <rect width="8" height="8" fill={MAYBE_DOTS_BACKGROUND} />
@@ -242,7 +252,7 @@
   <Search find={(query) => findPlace!(query)} onclear={() => (foundAt = null)} />
 
   <div class="controls">
-    <div class="zoom card">
+    <div class="icon-buttons card">
       <button type="button" aria-label="Zoom in" disabled={popupOpen} onclick={() => map?.zoomIn()}><Icon path="M12 5v14M5 12h14" /></button>
       <button type="button" aria-label="Zoom out" disabled={popupOpen} onclick={() => map?.zoomOut()}><Icon path="M5 12h14" /></button>
     </div>
@@ -253,30 +263,47 @@
         </button>
       {/each}
     </div>
+    <div class="icon-buttons card">
+      <button type="button" aria-label="Delete map" title="Delete map" onclick={() => (confirmDelete = true)}>
+        <Icon path="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      </button>
+    </div>
   </div>
 
   <Legend {parcels} {basemap} bind:open={legendOpen} />
 
-  {#if notesState.error}
-    <div class="error card" role="alert">
-      <span>{notesState.error}</span>
-      {#if notesState.outdated}
-        <button type="button" class="btn btn-primary" onclick={() => location.reload()}>Reload</button>
-      {/if}
-    </div>
-  {/if}
-
-  {#if askName}
+  {#if notesState.deletionToken}
+    <TokenDialog token={notesState.deletionToken} ondone={() => (notesState.deletionToken = "")} />
+  {:else if confirmDelete}
+    <DeleteMapDialog oncancel={() => (confirmDelete = false)} />
+  {:else if askName}
     <NamePrompt ondone={nameDone} />
   {/if}
 {:else}
-  <main class="no-key">
+  <main class="home">
     <div class="card">
-      <h1>Athens property map</h1>
-      <p>This map opens only from the shared link that ends in <code class="mono">#k=…</code>.</p>
-      <p class="muted">Ask the person who shared the map for the full link.</p>
+      {#if notesState.mapId}
+        <h1>No map at this link</h1>
+        <p>The map may have been deleted, or the link may be incomplete.</p>
+        <p class="muted">Check the link with the person who shared it.</p>
+      {:else}
+        <p>Each generated map gets its own unique link.</p>
+        <p><strong>Be careful:</strong> anyone with the link can view and edit the map.</p>
+        <button type="button" class="btn btn-primary" disabled={creating} onclick={create}>
+          {creating ? "Creating…" : "Create a map"}
+        </button>
+      {/if}
     </div>
   </main>
+{/if}
+
+{#if notesState.error && !notesState.missing}
+  <div class="error card" role="alert">
+    <span>{notesState.error}</span>
+    {#if notesState.outdated}
+      <button type="button" class="btn btn-primary" onclick={() => location.reload()}>Reload</button>
+    {/if}
+  </div>
 {/if}
 
 <style>
@@ -303,31 +330,31 @@
     background: transparent;
     cursor: pointer;
   }
-  .zoom {
+  .icon-buttons {
     display: flex;
     flex-direction: column;
     overflow: hidden;
   }
-  .zoom button {
+  .icon-buttons button {
     display: flex;
     align-items: center;
     justify-content: center;
     width: 40px;
     height: 40px;
   }
-  .zoom button + button {
+  .icon-buttons button + button {
     border-top: 1px solid var(--border);
   }
-  .zoom button:disabled {
+  .icon-buttons button:disabled {
     color: var(--text-muted);
     opacity: 0.45;
     cursor: default;
   }
-  .zoom button:hover:not(:disabled),
+  .icon-buttons button:hover:not(:disabled),
   .basemaps button:hover:not([aria-pressed="true"]) {
     background: var(--surface-subtle);
   }
-  .zoom button:focus-visible,
+  .icon-buttons button:focus-visible,
   .basemaps button:focus-visible {
     outline-offset: -2px;
   }
@@ -365,7 +392,7 @@
     font-size: 13px;
     font-weight: 600;
   }
-  .no-key {
+  .home {
     display: grid;
     place-items: center;
     height: 100%;
@@ -376,31 +403,27 @@
       linear-gradient(90deg, var(--border) 1px, transparent 1px);
     background-size: 32px 32px;
   }
-  .no-key .card {
+  .home .card {
     max-width: 420px;
     padding: 28px;
   }
-  .no-key h1 {
+  .home h1 {
     margin: 0 0 12px;
     font-size: 20px;
     font-weight: 700;
     letter-spacing: -0.01em;
   }
-  .no-key p {
+  .home p {
     margin: 0 0 8px;
     line-height: 1.5;
   }
-  .no-key code {
-    padding: 2px 8px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface-subtle);
-    font-size: 13px;
-  }
-  .no-key .muted {
+  .home .muted {
     margin: 0;
     color: var(--text-muted);
     font-size: 13px;
+  }
+  .home .btn {
+    margin-top: 20px;
   }
   @media (max-width: 639px) {
     .error {

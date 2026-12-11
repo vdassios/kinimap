@@ -2,13 +2,17 @@
 
 ## Purpose
 
-A shared map for a group searching the Municipality of Athens for one property. It opens with every candidate parcel outlined in blue on a grey street map. To see aerial imagery instead, choose Satellite at the top right. Anyone with the link can add notes to a parcel or drop a note anywhere on the map. Each visitor gets their own colour, shown next to their notes and on the notes they drop on the map, so you can see who wrote what. To close a popup, click anywhere outside it. While the popup holds text you haven't saved, an outside click leaves it open, so close it with its × button instead. An open popup sits in the middle of the map, and the map doesn't pan or zoom until you close it. A parcel's notes scroll inside the popup, so the popup doesn't grow as notes are added.
+A shared map for a group searching the Municipality of Athens for one property. To start one, open the site's address and choose **Create a map**. The new map gets its own link, which ends in `#` and a random id. To work on the map with others, share that link. Each map keeps its own notes and verdicts, and anyone with its link can see and change them.
+
+When you create a map, a dialog shows its deletion token once. The server keeps only a hash of it, so save the token somewhere safe, such as a password manager. To delete the map, choose the bin button at the top right and enter the token. Deleting removes the map with all its notes and verdicts, for everyone. Anyone who opens the link afterwards sees "No map at this link".
+
+A map opens with every candidate parcel outlined in blue on a grey street map. To see aerial imagery instead, choose Satellite at the top right. Anyone with the link can add notes to a parcel or drop a note anywhere on the map. Each visitor gets their own colour, shown next to their notes and on the notes they drop on the map, so you can see who wrote what. To close a popup, click anywhere outside it. While the popup holds text you haven't saved, an outside click leaves it open, so close it with its × button instead. An open popup sits in the middle of the map, and the map doesn't pan or zoom until you close it. A parcel's notes scroll inside the popup, so the popup doesn't grow as notes are added.
 
 To record the group's call on a parcel, open it and choose YES, MAYBE, or NO. The parcel is then outlined in green, dashed amber, or red, and filled faint green, with amber dots, or faint red. A parcel without a verdict keeps its solid blue outline. The latest choice wins for everyone. To clear it, click the highlighted button again. The legend at the bottom left counts the parcels for each verdict and every note on the map, whether dropped on a spot or attached to a parcel.
 
 To find a place, type an address or a parcel's KAEK in the box at the top left and press Enter. An address zooms the map to it and circles it. Addresses are looked up with OpenStreetMap's Nominatim, limited to the municipality, so the box searches only on Enter, as Nominatim's usage policy requires. A KAEK finds only candidate parcels and opens the parcel's popup.
 
-There are no accounts. Your visitor colour comes from a random id kept in your browser's `localStorage`. On your first visit the map asks for your name, which everyone sees next to your notes. You can skip it, and the map doesn't ask again in that browser. Anyone with the link can edit or delete any note. A delete asks you to confirm in the note itself. If someone else changes or deletes a note while you edit it, your save is rejected and the popup shows their version. Your text stays in the editor, so you can copy from theirs and save again to replace their version. A delete is rejected the same way if someone changed the note since your popup showed it.
+There are no accounts. Your visitor colour comes from a random id kept in your browser's `localStorage`. On your first visit the map asks for your name, which everyone sees next to your notes. You can skip it, and the map doesn't ask again in that browser. Your name follows your browser, so it also appears next to your notes on other maps. Anyone with the link can edit or delete any note. A delete asks you to confirm in the note itself. If someone else changes or deletes a note while you edit it, your save is rejected and the popup shows their version. Your text stays in the editor, so you can copy from theirs and save again to replace their version. A delete is rejected the same way if someone changed the note since your popup showed it.
 
 ## Data source
 
@@ -70,21 +74,15 @@ You need Node and pnpm.
    pnpm install
    ```
 
-2. Create `.dev.vars` with the local map key:
-
-   ```
-   echo "MAP_KEY=dev" > .dev.vars
-   ```
-
-3. Build the frontend, create the local database, and start the Worker:
+2. Build the frontend, create the local database, and start the Worker:
 
    ```
    pnpm build && pnpm wrangler d1 migrations apply DB --local && pnpm wrangler dev
    ```
 
-4. Open `http://localhost:8787/#k=dev`.
+3. Open `http://localhost:8787/` and choose **Create a map**.
 
-`pnpm dev` serves only the frontend, without the `/api/notes` routes, so notes don't load there. To reset local notes, delete `.wrangler/state` and apply the migrations again.
+`pnpm dev` serves only the frontend, without the `/api` routes, so maps don't load there. To reset local notes, delete `.wrangler/state` and apply the migrations again.
 
 To check your changes, run the tests, the type checks, and the build:
 
@@ -110,28 +108,48 @@ The app runs on Cloudflare Workers, with static assets and a D1 database. You ne
 
 3. Copy the `database_id` it prints into `d1_databases` in `wrangler.jsonc`.
 
-4. Create the notes table in the remote database:
+4. Create the tables in the remote database:
 
    ```
    pnpm wrangler d1 migrations apply DB --remote
    ```
 
-5. Set the map key. Choose a long random string, because anyone who has it can read and change every note:
-
-   ```
-   pnpm wrangler secret put MAP_KEY
-   ```
-
-6. Build and deploy:
+5. Build and deploy:
 
    ```
    pnpm build && pnpm wrangler deploy
    ```
 
-7. Share the link `https://<worker>.workers.dev/#k=<key>`, with the Worker URL that the deploy printed and your key. The page keeps the key in `localStorage` after the first visit.
+6. Open the Worker URL that the deploy printed, and create a map.
 
-When you deploy an update that adds a migration, apply it to the remote database (step 4) before you deploy the Worker (step 6).
+When you deploy an update that adds a migration, apply it to the remote database (step 4) before you deploy the Worker (step 5).
 
 When a deploy changes the requests or responses of the notes API, bump `API_VERSION` in `src/note.ts`. Open tabs then reload to get the new page.
 
-The candidate parcels are public data and are served without the key. Only `/api/notes` checks it.
+The candidate parcels are public data and are served to anyone. Every `/api` route except map creation needs the id of an existing map in the `X-Map-Id` header.
+
+### Upgrade from the single shared map
+
+Before maps, one shared link ending in `#k=<key>` opened the only map. Migration `0005_maps.sql` moves its notes and verdicts into a map with a new random id, and the old link stops working.
+
+1. Apply the migration and deploy, as in steps 4 and 5.
+
+2. Read the new map's id:
+
+   ```
+   pnpm wrangler d1 execute DB --remote --command "SELECT id FROM maps"
+   ```
+
+3. Share the link `https://<worker>.workers.dev/#<id>` with your group.
+
+4. Remove the old key, which the Worker no longer reads:
+
+   ```
+   pnpm wrangler secret delete MAP_KEY
+   ```
+
+This map has no deletion token. To delete it, run:
+
+```
+pnpm wrangler d1 execute DB --remote --command "DELETE FROM maps WHERE id = '<id>'"
+```
