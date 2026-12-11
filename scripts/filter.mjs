@@ -2,7 +2,7 @@ import bbox from "@turf/bbox";
 import booleanIntersects from "@turf/boolean-intersects";
 import buffer from "@turf/buffer";
 
-export const COMMERCIAL = "Εμπόριο";
+export const COMMERCIAL_CODES = new Set(["3100", "3220", "3230"]);
 export const MIN_AREA_M2 = 120;
 const RESIDENTIAL = "Κατοικία";
 const TOUCH_BUFFER_M = 0.5;
@@ -15,7 +15,7 @@ const boxesOverlap = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b
 export function filterCandidates(parcels, area) {
   const boxes = parcels.map((p) => bbox(p));
   const commercial = parcels.filter(
-    (p) => p.properties.DESCR === COMMERCIAL && p.properties.AREA >= MIN_AREA_M2 && booleanIntersects(p, area),
+    (p) => COMMERCIAL_CODES.has(p.properties.MAIN_USE) && p.properties.AREA >= MIN_AREA_M2 && booleanIntersects(p, area),
   );
   const candidates = [];
   for (const parcel of commercial) {

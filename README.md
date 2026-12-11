@@ -27,9 +27,11 @@ The data covers land parcels (γεωτεμάχια), not building footprints. Th
 A parcel is a candidate when all of these hold:
 
 - It lies inside the municipality.
-- Its main use (`DESCR`) is "Εμπόριο" (code `3100`).
+- Its main use (`MAIN_USE`) is commercial: "Εμπόριο" (`3100`), "Τράπεζα – Γραφείο – Επιχείρηση" (`3220`), or "Ξενοδοχείο – Εστιατόριο" (`3230`).
 - Its legal area (`AREA`) is at least 120 m². `Shape__Area` is in Web Mercator and about 1.6 times too large, so it is not used.
 - No touching parcel has a `DESCR` that contains "Κατοικία". The residential codes are `4000` ("Κατοικία >= 80%") and `4001` ("Κατοικία < 80%").
+
+The Cadastre has no single commercial category. Its `3xxx` codes cover the whole tertiary sector, including public administration, health, education, culture, religious sites, and sport. The filter keeps only the privately run business uses. To change the set, edit `COMMERCIAL_CODES` in `scripts/filter.mjs` and run the extraction again.
 
 Parcels touch when they intersect after a 0.5 m buffer, which absorbs small gaps between digitised edges. Roads are digitised as parcels ("Οδικό δίκτυο"), so parcels on opposite sides of a street do not touch.
 
@@ -38,12 +40,12 @@ The last extraction counted:
 | Step | Parcels |
 |------|---------|
 | Fetched, in the municipality grown by 50 m | 69,055 |
-| Commercial, at least 120 m², inside the municipality | 1,709 |
-| Candidates without a residential neighbour | 388 |
+| Commercial, at least 120 m², inside the municipality | 4,785 |
+| Candidates without a residential neighbour | 1,247 |
 
 The fetched count matched the service's own `returnCountOnly` total for the same area.
 
-Some parcels have no use at all: 714 parcels inside the municipality have an empty `DESCR`. The one checked by hand also shows a blank main use and no registered properties on the Ktimatologio map. 18 candidates touch at least one such parcel. That neighbour counts towards the popup's neighbour count but is missing from its list of neighbour uses, so it could be residential in reality. Those candidates start as MAYBE until someone checks them by hand.
+Some parcels have no use at all: 714 parcels inside the municipality have an empty `DESCR`. The one checked by hand also shows a blank main use and no registered properties on the Ktimatologio map. 57 candidates touch at least one such parcel. That neighbour counts towards the popup's neighbour count but is missing from its list of neighbour uses, so it could be residential in reality. Those candidates start as MAYBE until someone checks them by hand.
 
 To refresh the data, run the extraction:
 
