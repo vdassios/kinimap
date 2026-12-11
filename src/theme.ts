@@ -52,6 +52,8 @@ export const VERDICT_COLOURS: Record<Verdict, string> = { yes: "#059669", maybe:
 
 export const VERDICT_BUTTON_COLOURS: Record<Verdict, string> = { yes: "#047857", maybe: "#b45309", no: "#dc2626" };
 
+export const LOCATION_COLOUR = "#1a73e8";
+
 export const MAYBE_DOTS_BACKGROUND = "rgba(217, 119, 6, 0.12)";
 
 export const OVERLAY: Record<Basemap, { unreviewed: string; selected: string; area: string; foundOuter: string; foundInner: string }> = {

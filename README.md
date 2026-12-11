@@ -25,6 +25,8 @@ On a phone, the legend is a drawer at the bottom of the screen. To open it, swip
 
 To find a place, type an address or a parcel's KAEK in the box at the top left and press Enter. An address zooms the map to it and circles it. Addresses are looked up with OpenStreetMap's Nominatim, limited to the municipality, so the box searches only on Enter, as Nominatim's usage policy requires. A KAEK finds only candidate parcels and opens the parcel's popup.
 
+To see which parcels are around you, choose the location button under the zoom buttons. The first time, your browser asks for permission to share your location. The map then centres on you and marks you with a blue dot, inside a faint circle that shows how accurate the position is. As you walk, the dot follows you, but the map stays where you leave it. To stop tracking, choose the button again. Your location stays in your browser and isn't shared with the group.
+
 To check a parcel on the official map, choose **Κτηματολόγιο ↗** in its popup. The Ktimatologio map opens in a new tab, centred on the parcel, and the parcel's KAEK is copied to your clipboard. That map can't select a parcel from its link, so to see the parcel's details, click the parcel in the middle of the map. You can also open the map's search and paste the KAEK.
 
 To see the parcel's facades, street width, and surroundings, choose **Street View ↗** in its popup. Google Street View opens in a new tab at the panorama nearest the point where you clicked the parcel. That panorama can be on a neighbouring street, so turn the view to face the parcel.

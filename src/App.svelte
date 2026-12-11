@@ -22,6 +22,7 @@
   import Search from "./Search.svelte";
   import {
     BASEMAPS,
+    LOCATION_COLOUR,
     MAYBE_DOTS_BACKGROUND,
     OVERLAY,
     ROAD_TINT,
@@ -40,6 +41,8 @@
   let selectedKaek = $state<string | null>(null);
   let popupOpen = $state(false);
   let foundAt = $state.raw<L.LatLng | null>(null);
+  let locating = $state(false);
+  let locateMessage = $state("");
   let legendOpen = $state(matchMedia("(min-width: 640px)").matches);
   let hiddenVerdicts = $state<(Verdict | null)[]>([]);
   let filters = $state<ParcelFilters>(NO_FILTERS);
@@ -222,6 +225,34 @@
       L.circleMarker(foundAt, { ...ring, color: foundInner, weight: 2 }).addTo(found);
     });
 
+    const located = L.layerGroup().addTo(leaflet);
+    $effect(() => {
+      if (!locating) return;
+      let centred = false;
+      const found = ({ latlng, accuracy }: L.LocationEvent) => {
+        locateMessage = "";
+        located.clearLayers();
+        L.circle(latlng, { radius: accuracy, interactive: false, color: LOCATION_COLOUR, weight: 1, fillOpacity: 0.1 }).addTo(located);
+        const dot = { pane: "markerPane", interactive: false, fillColor: LOCATION_COLOUR, fillOpacity: 1 };
+        L.circleMarker(latlng, { ...dot, radius: 13, stroke: false, fillOpacity: 0.2 }).addTo(located);
+        L.circleMarker(latlng, { ...dot, radius: 7, color: "#ffffff", weight: 3 }).addTo(located);
+        if (!centred && !popupOpen) leaflet.setView(latlng, Math.max(leaflet.getZoom(), 18));
+        centred = true;
+      };
+      const failed = ({ code }: L.ErrorEvent) => {
+        if (code === 1) locateMessage = "Location access is blocked. Allow it in your browser's site settings.";
+        else if (code === 0) locateMessage = "This browser can't share your location.";
+        else locateMessage = "Waiting for your location…";
+        if (code < 2) locating = false;
+      };
+      leaflet.on("locationfound", found).on("locationerror", failed);
+      leaflet.locate({ watch: true, enableHighAccuracy: true });
+      return () => {
+        leaflet.stopLocate().off("locationfound", found).off("locationerror", failed);
+        located.clearLayers();
+      };
+    });
+
     findPlace = async (query) => {
       foundAt = null;
       const kaek = query.replace(/\s/g, "");
@@ -279,6 +310,15 @@
     <div class="icon-buttons card">
       <button type="button" aria-label="Zoom in" disabled={popupOpen} onclick={() => map?.zoomIn()}><Icon path="M12 5v14M5 12h14" /></button>
       <button type="button" aria-label="Zoom out" disabled={popupOpen} onclick={() => map?.zoomOut()}><Icon path="M5 12h14" /></button>
+      <button
+        type="button"
+        aria-label="Show my location"
+        aria-pressed={locating}
+        onclick={() => {
+          locateMessage = "";
+          locating = !locating;
+        }}><Icon path="M12 2v3M12 19v3M2 12h3M19 12h3M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" /></button
+      >
     </div>
     <div class="basemaps card" role="group" aria-label="Basemap">
       {#each BASEMAPS as name (name)}
@@ -287,6 +327,7 @@
         </button>
       {/each}
     </div>
+    {#if locateMessage}<p class="locate-message card" role="status">{locateMessage}</p>{/if}
   </div>
 
   <Legend {parcels} {basemap} bind:open={legendOpen} bind:hidden={hiddenVerdicts} bind:filters />
@@ -364,6 +405,9 @@
   .icon-buttons button + button {
     border-top: 1px solid var(--border);
   }
+  .icon-buttons button[aria-pressed="true"] {
+    color: var(--accent);
+  }
   .icon-buttons button:disabled {
     color: var(--text-muted);
     opacity: 0.45;
@@ -393,6 +437,13 @@
   .basemaps button[aria-pressed="true"] {
     background: var(--text);
     color: #ffffff;
+  }
+  .locate-message {
+    max-width: 220px;
+    margin: 0;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    line-height: 1.4;
   }
   .error {
     position: absolute;
