@@ -17,13 +17,14 @@ export const TILES: Record<Basemap, { url: string; options: TileLayerOptions }[]
   map: [
     {
       url: `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
-      options: { subdomains: "abcd", maxZoom: 21, maxNativeZoom: 18, attribution: CARTO_ATTRIBUTION },
+      options: { subdomains: "abcd", updateWhenZooming: false, maxZoom: 21, maxNativeZoom: 18, attribution: CARTO_ATTRIBUTION },
     },
   ],
   satellite: [
     {
       url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
       options: {
+        updateWhenZooming: false,
         maxZoom: 21,
         maxNativeZoom: 19,
         attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community",
@@ -31,7 +32,7 @@ export const TILES: Record<Basemap, { url: string; options: TileLayerOptions }[]
     },
     {
       url: `${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`,
-      options: { maxZoom: 21, maxNativeZoom: 19, opacity: 0.72, attribution: "Streets &copy; Esri" },
+      options: { updateWhenZooming: false, maxZoom: 21, maxNativeZoom: 19, opacity: 0.72, attribution: "Streets &copy; Esri" },
     },
   ],
 };

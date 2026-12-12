@@ -90,6 +90,8 @@ Each key works only from the hosts listed for it in your CARTO account. The prod
 
 CARTO serves raster tiles up to zoom 18, so at closer zooms the street map shows enlarged zoom-18 tiles.
 
+While you zoom, the map enlarges the tiles it already shows and loads new ones only when the zoom ends.
+
 The tile credits fold into an i badge at the bottom right. To read them, hover over the badge, or tap it on a phone. To fold them again on a phone, tap anywhere else.
 
 ## Develop
