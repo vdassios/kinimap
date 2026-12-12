@@ -1,5 +1,6 @@
 <script lang="ts">
   import { deleteNote, notesState, saveNote, type Note, type Outcome } from "./notes.svelte";
+  import type { PhotoSet } from "./photo";
   import { loadPhoto } from "./photoCache";
   import SavedPhoto from "./SavedPhoto.svelte";
   import { colourOf, visitorId } from "./visitor";
@@ -8,7 +9,7 @@
     note: Note;
     editing: Note | null;
     editText: string;
-    onview: (photos: Promise<string>[], index: number) => void;
+    onview: (photos: PhotoSet, index: number) => void;
   }
 
   let { note, editing = $bindable(), editText = $bindable(), onview }: Props = $props();
@@ -28,10 +29,7 @@
   }
 
   function viewPhotos(index: number) {
-    onview(
-      Array.from({ length: note.photos }, (_, each) => loadPhoto(note.id, each, "full")),
-      index,
-    );
+    onview({ count: note.photos, load: (each) => loadPhoto(note.id, each, "full") }, index);
   }
 
   function startEdit() {

@@ -8,7 +8,7 @@
   import NoteItem from "./NoteItem.svelte";
   import { notesState, type Note } from "./notes.svelte";
   import ParcelDetails from "./ParcelDetails.svelte";
-  import type { PreparedPhoto } from "./photo";
+  import type { PhotoSet, PreparedPhoto } from "./photo";
   import PhotoLightbox from "./PhotoLightbox.svelte";
 
   interface Props {
@@ -29,7 +29,7 @@
   let pending = $state.raw<PreparedPhoto[]>([]);
   let editing = $state.raw<Note | null>(null);
   let editText = $state("");
-  let viewing = $state.raw<(string | Promise<string>)[] | null>(null);
+  let viewing = $state.raw<PhotoSet | null>(null);
   let viewingIndex = $state(0);
   let notesList = $state<HTMLUListElement>();
 
@@ -48,7 +48,7 @@
     if (!notesState.unsaved) onclose();
   }
 
-  function view(photos: (string | Promise<string>)[], index: number) {
+  function view(photos: PhotoSet, index: number) {
     viewing = photos;
     viewingIndex = index;
   }

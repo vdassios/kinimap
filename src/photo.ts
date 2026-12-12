@@ -5,6 +5,11 @@ const JPEG_QUALITIES = [0.8, 0.65, 0.5];
 const THUMB_LONG_EDGE_PX = 360;
 const THUMB_QUALITIES = [0.7];
 
+export interface PhotoSet {
+  count: number;
+  load: (index: number) => string | Promise<string>;
+}
+
 export interface PreparedPhoto {
   photo: Blob;
   thumb: Blob;

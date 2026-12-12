@@ -1,14 +1,22 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import { CHEVRON_LEFT, CHEVRON_RIGHT, CLOSE } from "./icons";
+  import type { PhotoSet } from "./photo";
 
-  let { photos, index = $bindable(), onclose }: { photos: (string | Promise<string>)[]; index: number; onclose: () => void } = $props();
+  let { photos, index = $bindable(), onclose }: { photos: PhotoSet; index: number; onclose: () => void } = $props();
 
-  const step = (by: number) => (index = (index + by + photos.length) % photos.length);
+  const wrap = (at: number) => (at + photos.count) % photos.count;
+  const step = (by: number) => (index = wrap(index + by));
+
+  $effect(() => {
+    if (photos.count < 2) return;
+    photos.load(wrap(index - 1));
+    photos.load(wrap(index + 1));
+  });
 
   function onkeydown(event: KeyboardEvent) {
     event.stopPropagation();
-    if (photos.length < 2) return;
+    if (photos.count < 2) return;
     if (event.key === "ArrowLeft") step(-1);
     if (event.key === "ArrowRight") step(1);
   }
@@ -19,17 +27,17 @@
 </script>
 
 <dialog {@attach (dialog) => dialog.showModal()} {onkeydown} onclick={closeOutsidePhoto} {onclose}>
-  {#await photos[index]}
+  {#await photos.load(index)}
     <p>Loading…</p>
   {:then src}
-    <img {src} alt="Photo {index + 1} of {photos.length}" />
+    <img {src} alt="Photo {index + 1} of {photos.count}" />
   {:catch}
     <p>Couldn't load this photo.</p>
   {/await}
   <form method="dialog">
     <button class="close" aria-label="Close"><Icon path={CLOSE} size={20} /></button>
   </form>
-  {#if photos.length > 1}
+  {#if photos.count > 1}
     <button type="button" class="prev" aria-label="Previous photo" onclick={() => step(-1)}><Icon path={CHEVRON_LEFT} size={20} /></button>
     <button type="button" class="next" aria-label="Next photo" onclick={() => step(1)}><Icon path={CHEVRON_RIGHT} size={20} /></button>
   {/if}
