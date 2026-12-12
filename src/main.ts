@@ -1,3 +1,5 @@
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/source-code-pro";
 import "leaflet/dist/leaflet.css";
 import "./styles.css";
 import { mount } from "svelte";

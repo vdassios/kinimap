@@ -11,8 +11,8 @@
   --radius-card: 8px;
   --radius-control: 6px;
   --shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
-  --font-ui: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Source Code Pro", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-ui: "Manrope Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Source Code Pro Variable", ui-monospace, "SF Mono", Menlo, monospace;
   --sheet-peek: 44px;
   color-scheme: light;
 }
