@@ -14,6 +14,8 @@ export function locator(map: L.Map, popupOpen: () => boolean, onchange: (mode: L
   let mode: LocateMode = "off";
   let message = "";
   let here: L.LatLng | undefined;
+  let accuracyCircle: L.Circle | undefined;
+  let dots: L.CircleMarker[] = [];
 
   function set(next: LocateMode, nextMessage = message) {
     if (mode === "off" && next !== "off") map.locate({ watch: true, enableHighAccuracy: true });
@@ -21,6 +23,8 @@ export function locator(map: L.Map, popupOpen: () => boolean, onchange: (mode: L
       map.stopLocate();
       located.clearLayers();
       here = undefined;
+      accuracyCircle = undefined;
+      dots = [];
     }
     if (next === mode && nextMessage === message) return;
     mode = next;
@@ -36,11 +40,23 @@ export function locator(map: L.Map, popupOpen: () => boolean, onchange: (mode: L
     const first = !here;
     here = latlng;
     set(mode, "");
-    located.clearLayers();
-    L.circle(latlng, { radius: accuracy, interactive: false, color: LOCATION_COLOUR, weight: 1, fillOpacity: 0.1 }).addTo(located);
-    const dot = { pane: "markerPane", interactive: false, fillColor: LOCATION_COLOUR, fillOpacity: 1 };
-    L.circleMarker(latlng, { ...dot, radius: 13, stroke: false, fillOpacity: 0.2 }).addTo(located);
-    L.circleMarker(latlng, { ...dot, radius: 7, color: "#ffffff", weight: 3 }).addTo(located);
+    if (accuracyCircle) {
+      accuracyCircle.setLatLng(latlng).setRadius(accuracy);
+      for (const marker of dots) marker.setLatLng(latlng);
+    } else {
+      accuracyCircle = L.circle(latlng, {
+        radius: accuracy,
+        interactive: false,
+        color: LOCATION_COLOUR,
+        weight: 1,
+        fillOpacity: 0.1,
+      }).addTo(located);
+      const dot = { pane: "markerPane", interactive: false, fillColor: LOCATION_COLOUR, fillOpacity: 1 };
+      dots = [
+        L.circleMarker(latlng, { ...dot, radius: 13, stroke: false, fillOpacity: 0.2 }).addTo(located),
+        L.circleMarker(latlng, { ...dot, radius: 7, color: "#ffffff", weight: 3 }).addTo(located),
+      ];
+    }
     if (mode !== "following" || popupOpen()) return;
     if (first) map.setView(latlng, Math.max(map.getZoom(), 18));
     else map.panTo(latlng);
