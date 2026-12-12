@@ -4,6 +4,7 @@ import { mount } from "svelte";
 import App from "./App.svelte";
 import { initFromLocation } from "./notes.svelte";
 
+document.title = "Kinimap - Collaborative Open Maps";
 initFromLocation();
 mount(App, { target: document.getElementById("app")! });
 
