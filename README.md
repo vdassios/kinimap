@@ -105,8 +105,10 @@ You need Node and pnpm.
 2. Create the local database:
 
    ```
-   pnpm wrangler d1 migrations apply DB --local
+   pnpm cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local
    ```
+
+   The ID is the `id` of the `DB` binding in `cloudflare.config.ts`. If you changed it to your real database ID when you deployed, use that ID here and in the commands below.
 
 3. Start the dev server:
 
@@ -116,12 +118,12 @@ You need Node and pnpm.
 
 4. Open the URL that Vite prints, such as `http://localhost:5173/`, and choose **Create a map**.
 
-`pnpm dev` serves the frontend and the `/api` routes together, on a local D1 database and R2 bucket in `.wrangler/state`. The migrations command in step 2 writes to the same `.wrangler/state`, so `pnpm dev` sees its tables. To reset local notes, delete `.wrangler/state` and apply the migrations again.
+`pnpm dev` serves the frontend and the `/api` routes together, on a local D1 database and R2 bucket in `.cloudflare/state`. The migrations command in step 2 writes to the same `.cloudflare/state`, so `pnpm dev` sees its tables. To reset local notes, delete `.cloudflare/state` and apply the migrations again.
 
 When you pull a change that adds a migration, such as `0008_isolate_notes_and_visitors.sql`, apply it to your local database before you run `pnpm dev`:
 
 ```
-pnpm wrangler d1 migrations apply DB --local
+pnpm cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local
 ```
 
 The Worker needs the tables and columns from every migration, so until you apply it, the API answers with errors.
@@ -132,7 +134,7 @@ To check your changes, run the tests (`pnpm test`), the type checks (`pnpm typec
 pnpm test && pnpm typecheck && pnpm lint && pnpm format:check && pnpm build
 ```
 
-The API tests in `test/worker.test.ts` call the Worker directly on an in-memory D1 database and R2 bucket from wrangler's `getPlatformProxy()`, with every migration applied. They need no running server and leave `.wrangler/state` alone. Local D1 runs one write at a time, so the concurrency tests check that parallel writes get unique `seq` values without errors, not how real D1 interleaves them.
+The API tests in `test/worker.test.ts` call the Worker directly on an in-memory D1 database and R2 bucket from wrangler's `getPlatformProxy()`, with every migration applied. `getPlatformProxy()` reads `wrangler.jsonc`, so keep the bindings in that file the same as in `cloudflare.config.ts`, which configures everything else. The tests need no running server and leave `.cloudflare/state` alone. Local D1 runs one write at a time, so the concurrency tests check that parallel writes get unique `seq` values without errors, not how real D1 interleaves them.
 
 The tests in `test/browser/` run frontend code in Node by stubbing browser globals such as `localStorage`, `navigator`, and `document`. They type-check with the DOM library through `tsconfig.json`. The other tests type-check with the Workers types through `tsconfig.test.json`, which leaves out `test/browser/`.
 
@@ -159,21 +161,21 @@ The app runs on Cloudflare Workers, with static assets, a D1 database, and an R2
 1. Log in to Cloudflare:
 
    ```
-   pnpm wrangler login
+   pnpm cf login
    ```
 
 2. Create the database:
 
    ```
-   pnpm wrangler d1 create athens-map
+   pnpm cf d1 create --name athens-map
    ```
 
-3. Copy the `database_id` it prints into `d1_databases` in `wrangler.jsonc`.
+3. Copy the database ID it prints into the `id` of the `DB` binding in `cloudflare.config.ts`.
 
 4. Create the bucket for note photos:
 
    ```
-   pnpm wrangler r2 bucket create kinimap-photos
+   pnpm cf r2 buckets create --name kinimap-photos
    ```
 
    R2 must be enabled on your account first, in the R2 section of the Cloudflare dashboard.
@@ -181,13 +183,13 @@ The app runs on Cloudflare Workers, with static assets, a D1 database, and an R2
 5. Create the tables in the remote database:
 
    ```
-   pnpm wrangler d1 migrations apply DB --remote
+   pnpm cf d1 migrations apply <database id>
    ```
 
 6. Build and deploy:
 
    ```
-   pnpm build && pnpm wrangler deploy
+   pnpm run deploy
    ```
 
 7. Open the Worker URL that the deploy printed, and create a map.
@@ -207,7 +209,7 @@ Before maps, one shared link ending in `#k=<key>` opened the only map. Migration
 2. Read the new map's id:
 
    ```
-   pnpm wrangler d1 execute DB --remote --command "SELECT id FROM maps"
+   pnpm cf d1 query <database id> --sql "SELECT id FROM maps"
    ```
 
 3. Share the link `https://<worker>.workers.dev/#<id>` with your group.
@@ -215,11 +217,11 @@ Before maps, one shared link ending in `#k=<key>` opened the only map. Migration
 4. Remove the old key, which the Worker no longer reads:
 
    ```
-   pnpm wrangler secret delete MAP_KEY
+   pnpm cf workers secrets delete MAP_KEY --worker kinimap
    ```
 
 This map has no deletion token. To delete it, run:
 
 ```
-pnpm wrangler d1 execute DB --remote --command "DELETE FROM maps WHERE id = '<id>'"
+pnpm cf d1 query <database id> --sql "DELETE FROM maps WHERE id = '<id>'"
 ```

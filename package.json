@@ -10,19 +10,21 @@
     "lint": "oxlint",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "extract": "node scripts/extract.mjs"
+    "extract": "node scripts/extract.mjs",
+    "deploy": "cf deploy"
   },
   "dependencies": {
     "leaflet": "^1.9.4"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.72.2",
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@cloudflare/workers-types": "^5.20261207.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@turf/bbox": "^7.5.1",
     "@turf/boolean-intersects": "^7.5.1",
     "@turf/buffer": "^7.5.1",
     "@types/leaflet": "^1.9.23",
+    "cf": "^1.1.0",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "svelte": "^5.60.2",
