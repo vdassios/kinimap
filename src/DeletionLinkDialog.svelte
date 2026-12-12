@@ -15,8 +15,8 @@
 
 <Dialog title="Save your deletion link" onsubmit={ondone}>
   <p>
-    This link is the only way to delete this map, and anyone who opens it can delete the map. Keep it private, for example in a
-    password manager. It is shown here only once. To work on the map with others, share this page's link instead.
+    This link is the only way to delete this map, and anyone who opens it can delete the map. Keep it private, for example in a password
+    manager. It is shown here only once. To work on the map with others, share this page's link instead.
   </p>
   <div class="token">
     <input class="field mono" value={link} readonly aria-label="Deletion link" onfocus={(event) => event.currentTarget.select()} />

@@ -114,8 +114,12 @@
         <button type="button" class="btn btn-danger" disabled={deleting} onclick={remove}>
           {deleting ? "Deleting…" : "Delete"}
         </button>
-        <button type="button" class="btn btn-quiet" disabled={deleting} onclick={() => (confirming = false)} {@attach (node) => node.focus()}
-          >Cancel</button
+        <button
+          type="button"
+          class="btn btn-quiet"
+          disabled={deleting}
+          onclick={() => (confirming = false)}
+          {@attach (node) => node.focus()}>Cancel</button
         >
       </div>
     {:else}

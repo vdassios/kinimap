@@ -19,15 +19,9 @@
 
   let { parcel, latlng, markerId, onclose }: Props = $props();
 
-  const notes = $derived(
-    notesState.notes.filter((note) => (parcel ? note.kaek === parcel.kaek : note.id === markerId)),
-  );
+  const notes = $derived(notesState.notes.filter((note) => (parcel ? note.kaek === parcel.kaek : note.id === markerId)));
   const place = $derived(
-    parcel
-      ? { kaek: parcel.kaek, lat: null, lng: null }
-      : latlng
-        ? { kaek: null, lat: latlng.lat, lng: latlng.lng }
-        : null,
+    parcel ? { kaek: parcel.kaek, lat: null, lng: null } : latlng ? { kaek: null, lat: latlng.lat, lng: latlng.lng } : null,
   );
 
   let draft = $state("");

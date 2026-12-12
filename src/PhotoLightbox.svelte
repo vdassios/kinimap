@@ -2,11 +2,7 @@
   import Icon from "./Icon.svelte";
   import { CHEVRON_LEFT, CHEVRON_RIGHT, CLOSE } from "./icons";
 
-  let {
-    photos,
-    index = $bindable(),
-    onclose,
-  }: { photos: (string | Promise<string>)[]; index: number; onclose: () => void } = $props();
+  let { photos, index = $bindable(), onclose }: { photos: (string | Promise<string>)[]; index: number; onclose: () => void } = $props();
 
   const step = (by: number) => (index = (index + by + photos.length) % photos.length);
 

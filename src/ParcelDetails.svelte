@@ -103,8 +103,8 @@
   {/if}
   {#if parcel.no_use_neighbour_count > 0}
     <p class="hint">
-      {parcel.no_use_neighbour_count === 1 ? "1 neighbour has" : `${parcel.no_use_neighbour_count} neighbours have`} no recorded use,
-      so this parcel starts as MAYBE.
+      {parcel.no_use_neighbour_count === 1 ? "1 neighbour has" : `${parcel.no_use_neighbour_count} neighbours have`} no recorded use, so this
+      parcel starts as MAYBE.
     </p>
   {/if}
 </section>
@@ -115,8 +115,7 @@
       type="button"
       aria-pressed={current === verdict}
       style:--colour={VERDICT_BUTTON_COLOURS[verdict]}
-      onclick={() => chooseVerdict(verdict)}
-      ><Icon path={VERDICT_ICONS[verdict]} size={14} stroke={2.25} />{verdict.toUpperCase()}</button
+      onclick={() => chooseVerdict(verdict)}><Icon path={VERDICT_ICONS[verdict]} size={14} stroke={2.25} />{verdict.toUpperCase()}</button
     >
   {/each}
 </div>

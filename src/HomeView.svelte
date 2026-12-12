@@ -36,9 +36,7 @@
     height: 100%;
     padding: 24px;
     background-color: var(--surface-subtle);
-    background-image:
-      linear-gradient(var(--border) 1px, transparent 1px),
-      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
     background-size: 32px 32px;
   }
   .card {

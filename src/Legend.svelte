@@ -99,7 +99,11 @@
       <button type="button" aria-pressed={filters.noted} onclick={() => (filters = { ...filters, noted: !filters.noted })}>
         Has notes
       </button>
-      <button type="button" aria-pressed={filters.photographed} onclick={() => (filters = { ...filters, photographed: !filters.photographed })}>
+      <button
+        type="button"
+        aria-pressed={filters.photographed}
+        onclick={() => (filters = { ...filters, photographed: !filters.photographed })}
+      >
         Has photos
       </button>
       <button

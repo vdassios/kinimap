@@ -2,12 +2,7 @@
   import type { Snippet } from "svelte";
   import { modal } from "./modal";
 
-  let {
-    title,
-    onsubmit,
-    oncancel,
-    children,
-  }: { title: string; onsubmit: () => void; oncancel?: () => void; children: Snippet } = $props();
+  let { title, onsubmit, oncancel, children }: { title: string; onsubmit: () => void; oncancel?: () => void; children: Snippet } = $props();
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
