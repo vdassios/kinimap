@@ -333,7 +333,7 @@ describe("security headers", () => {
     for (const response of [jsonResponse, photoResponse]) {
       expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
       expect(response.headers.get("X-Frame-Options")).toBe("DENY");
-      expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+      expect(response.headers.get("Referrer-Policy")).toBe("strict-origin");
     }
     expect(jsonResponse.headers.get("Cache-Control")).toBe("no-store");
     expect(jsonResponse.headers.get("Content-Security-Policy")).toBe("default-src 'none'; frame-ancestors 'none'");
