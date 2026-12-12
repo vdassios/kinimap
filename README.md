@@ -105,10 +105,10 @@ You need Node and pnpm.
 2. Create the local database:
 
    ```
-   pnpm cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local
+   pnpm cf d1 migrations apply ffb1850d-5a78-424d-9b1d-5e48216de8fa --local
    ```
 
-   The ID is the `id` of the `DB` binding in `cloudflare.config.ts`. If you changed it to your real database ID when you deployed, use that ID here and in the commands below.
+   The ID is the `id` of the `DB` binding in `cloudflare.config.ts`.
 
 3. Start the dev server:
 
@@ -123,7 +123,7 @@ You need Node and pnpm.
 When you pull a change that adds a migration, such as `0008_isolate_notes_and_visitors.sql`, apply it to your local database before you run `pnpm dev`:
 
 ```
-pnpm cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local
+pnpm cf d1 migrations apply ffb1850d-5a78-424d-9b1d-5e48216de8fa --local
 ```
 
 The Worker needs the tables and columns from every migration, so until you apply it, the API answers with errors.
