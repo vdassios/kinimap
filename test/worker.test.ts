@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { Miniflare } from "miniflare";
 import cloudflare from "../cloudflare.config";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../shared/protocol";
 import type { Env } from "../worker/env";
 import worker from "../worker/index";
+import { DAILY_R2_WRITE_LIMIT, SITE_PHOTO_LIMIT } from "../worker/photos";
 import { EOI, EXIF, FRAME, JFIF, QUANT, SCAN, SOI, jpeg } from "./jpegs";
 
 const { name, compatibilityDate, env: bindings } = cloudflare.worker;
@@ -260,6 +261,42 @@ describe("photos", () => {
     expect((await sync(mapId)).notes.map((note) => note.id)).toEqual(["filler"]);
 
     expect((await putPhotos(mapId, "q1", [PHOTO])).status).toBe(200);
+  });
+
+  it("refuses photos past the site's quota with 503 and removes them from storage", async () => {
+    const { id: fillerMap } = await newMap();
+    await newNote(fillerMap, "filler");
+    const live = await env.DB.prepare("SELECT COALESCE(SUM(photos), 0) AS n FROM notes WHERE deleted_at IS NULL").first<number>("n");
+    await env.DB.prepare("UPDATE notes SET photos = ? WHERE map_id = ? AND id = 'filler'")
+      .bind(SITE_PHOTO_LIMIT - (live ?? 0) - 1, fillerMap)
+      .run();
+    onTestFinished(async () => {
+      await env.DB.prepare("DELETE FROM notes WHERE map_id = ?").bind(fillerMap).run();
+    });
+
+    const { id: mapId } = await newMap();
+    const overQuota = await putPhotos(mapId, "q1", [PHOTO, PHOTO]);
+    expect(overQuota.status).toBe(503);
+    expect(await photoKeys(mapId)).toEqual([]);
+
+    expect((await putPhotos(mapId, "q1", [PHOTO])).status).toBe(200);
+  });
+
+  it("refuses uploads and map deletion once today's R2 write budget is spent, but still saves text notes", async () => {
+    const map = await newMap();
+    await env.DB.prepare("INSERT INTO r2_writes (day, count) VALUES (date('now'), ?1) ON CONFLICT (day) DO UPDATE SET count = ?1")
+      .bind(DAILY_R2_WRITE_LIMIT)
+      .run();
+    onTestFinished(async () => {
+      await env.DB.prepare("DELETE FROM r2_writes").run();
+    });
+
+    expect((await putPhotos(map.id, "p1", [PHOTO])).status).toBe(503);
+    expect(await photoKeys(map.id)).toEqual([]);
+    const deletion = await send(map.id, "map", { method: "DELETE", body: JSON.stringify({ token: map.token }) });
+    expect(deletion.status).toBe(503);
+    await newNote(map.id, "n1");
+    expect((await sync(map.id)).notes.map((note) => note.id)).toEqual(["n1"]);
   });
 
   it("keeps the original photos when a note is created twice", async () => {

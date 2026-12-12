@@ -1,6 +1,25 @@
 import { PHOTO_MAX_BYTES } from "../shared/protocol";
-import { text } from "./http";
+import { HttpError, text } from "./http";
 import { stripJpegMetadata } from "./jpeg";
+
+export const SITE_PHOTO_LIMIT = 9_000;
+export const DAILY_R2_WRITE_LIMIT = 25_000;
+export const SITE_LIMIT_REACHED = "Site photo limit reached";
+
+export const LIVE_PHOTOS = "SELECT COALESCE(SUM(photos), 0) AS total FROM notes WHERE deleted_at IS NULL AND photos > 0";
+
+/** Counts `writes` against today's UTC budget of billable R2 operations, or throws 503 when they don't fit. */
+export async function reserveR2Writes(db: D1Database, writes: number): Promise<void> {
+  const reserved = await db
+    .prepare(
+      `INSERT INTO r2_writes (day, count) VALUES (date('now'), ?1)
+       ON CONFLICT (day) DO UPDATE SET count = count + ?1 WHERE count + ?1 <= ?2
+       RETURNING count`,
+    )
+    .bind(writes, DAILY_R2_WRITE_LIMIT)
+    .first();
+  if (!reserved) throw new HttpError(503, SITE_LIMIT_REACHED);
+}
 
 const photoKey = (mapId: string, noteId: string, index: number) => `${mapId}/${noteId}/${index}`;
 
@@ -26,9 +45,10 @@ export async function deleteNotePhotos(bucket: R2Bucket, mapId: string, noteId: 
   await bucket.delete(Array.from({ length: count }, (_, index) => photoKey(mapId, noteId, index)));
 }
 
-export async function deleteMapPhotos(bucket: R2Bucket, mapId: string): Promise<void> {
+export async function deleteMapPhotos(db: D1Database, bucket: R2Bucket, mapId: string): Promise<void> {
   let cursor: string | undefined;
   do {
+    await reserveR2Writes(db, 1);
     const listed = await bucket.list({ prefix: `${mapId}/`, cursor });
     if (listed.objects.length) await bucket.delete(listed.objects.map((object) => object.key));
     cursor = listed.truncated ? listed.cursor : undefined;

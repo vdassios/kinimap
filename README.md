@@ -12,7 +12,7 @@ A map opens with every candidate parcel outlined in blue on a grey street map. T
 
 If the parcels don't load, a banner at the top asks you to check your connection and reload the page. If the map can't check for updates, a banner shows the error until the next check works. To hide it sooner, choose its × button.
 
-A note can carry up to 6 photos, with or without text. To attach photos, choose the picture button under the note box and pick one or more images. On a phone, the camera button next to it opens the camera, so you can take a photo in place. Take more photos the same way to add them to the note. The photos show above the box until you add the note, and the × on a photo removes it. Before uploading, your browser redraws each photo as a JPEG at most 1,600 px on its long side. This keeps it under the 1 MB limit and removes its location and other metadata. The server also strips any metadata left in the JPEGs, and refuses anything that isn't a JPEG under 1 MB. A map holds at most 300 photos, so delete notes with photos you no longer need to make room. To see a photo full size, choose it. The viewer opens over the map. If the note has more than one photo, choose the arrows or press the Left and Right arrow keys to move between them. To close the viewer and go back to the popup, choose its × button, press `Escape`, or click outside the photo. You can edit a photo note's text, but to change its photos, delete the note and add a new one. Deleting a note or a map deletes its photos.
+A note can carry up to 6 photos, with or without text. To attach photos, choose the picture button under the note box and pick one or more images. On a phone, the camera button next to it opens the camera, so you can take a photo in place. Take more photos the same way to add them to the note. The photos show above the box until you add the note, and the × on a photo removes it. Before uploading, your browser redraws each photo as a JPEG at most 1,600 px on its long side. This keeps it under the 1 MB limit and removes its location and other metadata. The server also strips any metadata left in the JPEGs, and refuses anything that isn't a JPEG under 1 MB. A map holds at most 300 photos, so delete notes with photos you no longer need to make room. The whole site also holds at most 9,000 photos and takes a limited number of photo uploads each day. When the site reaches either limit, adding photos fails with a message until people delete photos or the next day starts, at midnight UTC. To see a photo full size, choose it. The viewer opens over the map. If the note has more than one photo, choose the arrows or press the Left and Right arrow keys to move between them. To close the viewer and go back to the popup, choose its × button, press `Escape`, or click outside the photo. You can edit a photo note's text, but to change its photos, delete the note and add a new one. Deleting a note or a map deletes its photos.
 
 To record the group's call on a parcel, open it and choose YES, MAYBE, or NO. The parcel is then outlined in green, dashed amber, or red, and filled faint green, with amber dots, or faint red. A parcel without a verdict keeps its solid blue outline. The latest choice wins for everyone. To clear it, click the highlighted button again. The legend at the bottom left counts the parcels for each verdict and every note on the map, whether dropped on a spot or attached to a parcel. To hide the parcels with one verdict, such as NO, choose that row in the legend, and choose it again to show them. The filter applies only in your browser and resets when you reload the page. A parcel whose verdict changes to a hidden one leaves the map. A KAEK search for a hidden parcel shows its verdict again.
 
@@ -150,9 +150,9 @@ Each map counts its note changes in `maps.next_seq`. Every note create, edit, an
 
 Photos live in R2 under `<map id>/<note id>/<index>`, so D1 and R2 can disagree when a request fails halfway. The Worker orders its writes so that a failure leaves at worst an unused photo, never a note without its photos:
 
-- To add a note with photos, the Worker first checks that the note id is new on the map, and answers 409 with the saved note if it isn't. Without this check, a client that retries after a lost response would overwrite the saved note's photos. The Worker then uploads the photos and inserts the note. If no note is saved because the map holds its photo limit, it deletes the uploaded photos and answers 507. If a concurrent request saved a note with the same id, it answers 409 and leaves R2 alone, because those photos belong to the saved note.
+- To add a note with photos, the Worker first checks that the note id is new on the map, and answers 409 with the saved note if it isn't. Without this check, a client that retries after a lost response would overwrite the saved note's photos. The Worker then counts the uploads against the day's R2 write budget, uploads the photos, and inserts the note. If no note is saved because the map or the site holds its photo limit, it deletes the uploaded photos and answers 507 or 503. If a concurrent request saved a note with the same id, it answers 409 and leaves R2 alone, because those photos belong to the saved note.
 - To delete a note, the Worker marks it deleted in D1 first, and only then deletes its photos. A delete with an outdated `seq` changes nothing, so it never removes the photos of a note that someone edited in the meantime. If the photo delete fails, the Worker logs the error and still answers with the deleted note, and the photos stay in R2 until the map is deleted.
-- To delete a map, the Worker checks the token, deletes the map's photos, and then deletes the map. If the photo delete fails, the map stays whole, and you can try again.
+- To delete a map, the Worker checks the token, deletes the map's photos, and then deletes the map. If the photo delete fails, or the day's R2 write budget is spent, the map stays whole, and you can try again.
 
 ## Deploy
 
@@ -197,6 +197,21 @@ The app runs on Cloudflare Workers, with static assets, a D1 database, and an R2
 When you deploy an update that adds a migration, apply it to the remote database (step 5) before you deploy the Worker (step 6). For example, the Worker that isolates each map's notes and names needs `0008_isolate_notes_and_visitors.sql`, and fails on a database without it.
 
 When a deploy changes the requests or responses of the notes API, bump `API_VERSION` in `shared/protocol.ts`. Open tabs then reload to get the new page the next time they call the API. A tab with text you haven't saved keeps it and shows a banner instead, so you can copy the text before you reload. Version 6 replaced the separate notes, verdicts, and visitors requests with one sync request, so tabs still open on version 5 reload after you deploy it.
+
+### Keep R2 within the free tier
+
+Cloudflare's spending limits cover Workers and Durable Objects but not R2, so nothing on your account stops an R2 bill. The Worker keeps R2 inside its free tier instead, because it is the only way into the bucket:
+
+- **Storage:** the Worker refuses a photo that would take the live photos across all maps past `SITE_PHOTO_LIMIT` (9,000) and answers 503. Each photo is under 1 MB, so the bucket stays under the free 10 GB.
+- **Uploads and listings:** these are R2's Class A operations. Before each one, the Worker adds it to the day's count in the `r2_writes` table and answers 503 once the count would pass `DAILY_R2_WRITE_LIMIT` (25,000). Any month then stays under the free 1 million.
+- **Photo views:** these are Class B operations. They need no budget while the Worker is on Workers Free, whose 100,000 requests a day add up to under the free 10 million a month.
+
+Both limits are in `worker/photos.ts`. For the free tier to hold, keep these as they are:
+
+- Keep the Worker on Workers Free. If you move to Workers Paid, add a daily budget for photo views first.
+- Keep the bucket's public `r2.dev` URL off, connect no custom domain to it, and create no R2 API tokens.
+
+To hear about any charge on the day it starts, create a budget alert of $1 in the Cloudflare dashboard, under **Billing** > **Billable Usage** > **Create budget alert**.
 
 The candidate parcels are public data and are served to anyone. Every `/api` route except map creation needs the id of an existing map in the `X-Map-Id` header.
 

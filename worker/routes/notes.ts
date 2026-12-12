@@ -1,7 +1,15 @@
 import { PHOTOS_PER_MAP, type Note, type NoteInput } from "../../shared/protocol";
 import type { Env } from "../env";
 import { json, text } from "../http";
-import { deleteNotePhotos, getPhotoResponse, putNotePhotos } from "../photos";
+import {
+  LIVE_PHOTOS,
+  SITE_LIMIT_REACHED,
+  SITE_PHOTO_LIMIT,
+  deleteNotePhotos,
+  getPhotoResponse,
+  putNotePhotos,
+  reserveR2Writes,
+} from "../photos";
 import { parseNoteRequest, parsePhotoIndex, parseSeq } from "../validation";
 
 const NOTE_COLUMNS = "id, kaek, lat, lng, text, visitor, updated_at, seq, deleted_at, photos";
@@ -26,12 +34,13 @@ async function conflict(db: D1Database, mapId: string, id: string): Promise<Resp
   return current ? json(current, 409) : text("Not found", 404);
 }
 
-/** Adds a note while the map has room for its photos; the photos go to R2 first and leave it again if no row is saved. */
+/** Adds a note while the map and the site have room for its photos; they go to R2 first and leave it if no row is saved. */
 async function createNote({ DB: db, PHOTOS: bucket }: Env, mapId: string, note: NoteInput, photos: Uint8Array[]): Promise<Response> {
   const count = photos.length;
   if (count) {
     const existing = await findNote(db, mapId, note.id);
     if (existing) return json(existing, 409);
+    await reserveR2Writes(db, count);
     await putNotePhotos(bucket, mapId, note.id, photos);
   }
   const findOrDropPhotos = async () => {
@@ -43,18 +52,20 @@ async function createNote({ DB: db, PHOTOS: bucket }: Env, mapId: string, note: 
     .prepare(
       `INSERT INTO notes (id, map_id, kaek, lat, lng, text, visitor, updated_at, photos, seq)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, (SELECT next_seq FROM maps WHERE id = ?2)
-       WHERE ?9 = 0 OR (SELECT COALESCE(SUM(photos), 0) FROM notes WHERE map_id = ?2 AND deleted_at IS NULL) + ?9 <= ?10
+       WHERE ?9 = 0 OR ((${LIVE_PHOTOS} AND map_id = ?2) + ?9 <= ?10 AND (${LIVE_PHOTOS}) + ?9 <= ?11)
        ON CONFLICT (map_id, id) DO NOTHING
        RETURNING ${NOTE_COLUMNS}`,
     )
-    .bind(note.id, mapId, note.kaek, note.lat, note.lng, note.text, note.visitor, Date.now(), count, PHOTOS_PER_MAP);
+    .bind(note.id, mapId, note.kaek, note.lat, note.lng, note.text, note.visitor, Date.now(), count, PHOTOS_PER_MAP, SITE_PHOTO_LIMIT);
   const created = await writeWithNextSeq(db, mapId, insert).catch(async (error: unknown) => {
     await findOrDropPhotos();
     throw error;
   });
   if (created) return json(created);
   const current = await findOrDropPhotos();
-  return current ? json(current, 409) : text("Photo limit reached", 507);
+  if (current) return json(current, 409);
+  const sitePhotos = (await db.prepare(LIVE_PHOTOS).first<number>("total")) ?? 0;
+  return sitePhotos + count > SITE_PHOTO_LIMIT ? text(SITE_LIMIT_REACHED, 503) : text("Photo limit reached", 507);
 }
 
 /** Edits a note's text only if it still has the edit's base `seq`; a note without photos keeps some text. */

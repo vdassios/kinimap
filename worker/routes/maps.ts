@@ -30,7 +30,7 @@ export async function deleteMap({ DB: db, PHOTOS: photos }: Env, mapId: string, 
   const tokenHash = await sha256(token);
   const map = await db.prepare("SELECT id FROM maps WHERE id = ? AND token_hash = ?").bind(mapId, tokenHash).first();
   if (!map) return text("Wrong token", 403);
-  await deleteMapPhotos(photos, mapId);
+  await deleteMapPhotos(db, photos, mapId);
   const deleted = await db
     .prepare("DELETE FROM maps WHERE id = ? AND token_hash = ? RETURNING id")
     .bind(mapId, tokenHash)
