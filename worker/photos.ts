@@ -1,4 +1,3 @@
-import { PHOTO_MAX_BYTES } from "../shared/protocol";
 import { HttpError, text } from "./http";
 import { stripJpegMetadata } from "./jpeg";
 
@@ -21,13 +20,14 @@ export async function reserveR2Writes(db: D1Database, writes: number): Promise<v
   if (!reserved) throw new HttpError(503, SITE_LIMIT_REACHED);
 }
 
-const photoKey = (mapId: string, noteId: string, index: number) => `${mapId}/${noteId}/${index}`;
+export const photoKey = (mapId: string, noteId: string, index: number) => `${mapId}/${noteId}/${index}`;
+export const thumbKey = (mapId: string, noteId: string, index: number) => `${photoKey(mapId, noteId, index)}/thumb`;
 
-/** Returns the uploaded JPEGs stripped of metadata, or null when one is too large or not a JPEG. */
-export async function readPhotos(files: (File | string)[]): Promise<Uint8Array[] | null> {
+/** Returns the uploaded JPEGs stripped of metadata, or null when one is over `maxBytes` or not a JPEG. */
+export async function readPhotos(files: (File | string)[], maxBytes: number): Promise<Uint8Array[] | null> {
   const photos: Uint8Array[] = [];
   for (const file of files) {
-    if (!(file instanceof File) || file.size > PHOTO_MAX_BYTES) return null;
+    if (!(file instanceof File) || file.size > maxBytes) return null;
     const photo = stripJpegMetadata(new Uint8Array(await file.arrayBuffer()));
     if (!photo) return null;
     photos.push(photo);
@@ -35,14 +35,23 @@ export async function readPhotos(files: (File | string)[]): Promise<Uint8Array[]
   return photos;
 }
 
-export async function putNotePhotos(bucket: R2Bucket, mapId: string, noteId: string, photos: Uint8Array[]): Promise<void> {
-  await Promise.all(
-    photos.map((photo, index) => bucket.put(photoKey(mapId, noteId, index), photo, { httpMetadata: { contentType: "image/jpeg" } })),
-  );
+export async function putNotePhotos(
+  bucket: R2Bucket,
+  mapId: string,
+  noteId: string,
+  photos: Uint8Array[],
+  thumbs: Uint8Array[],
+): Promise<void> {
+  const put = (key: string, jpeg: Uint8Array) => bucket.put(key, jpeg, { httpMetadata: { contentType: "image/jpeg" } });
+  await Promise.all([
+    ...photos.map((photo, index) => put(photoKey(mapId, noteId, index), photo)),
+    ...thumbs.map((thumb, index) => put(thumbKey(mapId, noteId, index), thumb)),
+  ]);
 }
 
 export async function deleteNotePhotos(bucket: R2Bucket, mapId: string, noteId: string, count: number): Promise<void> {
-  await bucket.delete(Array.from({ length: count }, (_, index) => photoKey(mapId, noteId, index)));
+  const indexes = Array.from({ length: count }, (_, index) => index);
+  await bucket.delete(indexes.flatMap((index) => [photoKey(mapId, noteId, index), thumbKey(mapId, noteId, index)]));
 }
 
 export async function deleteMapPhotos(db: D1Database, bucket: R2Bucket, mapId: string): Promise<void> {
@@ -55,16 +64,19 @@ export async function deleteMapPhotos(db: D1Database, bucket: R2Bucket, mapId: s
   } while (cursor);
 }
 
-/** Serves a note's photo so the browser shows it only as an image and keeps it, since it never changes. */
-export async function getPhotoResponse(bucket: R2Bucket, mapId: string, noteId: string, index: number): Promise<Response> {
-  const photo = await bucket.get(photoKey(mapId, noteId, index));
-  if (!photo) return text("Not found", 404);
-  return new Response(photo.body, {
-    headers: {
-      "Content-Type": "image/jpeg",
-      "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; sandbox",
-      "Cache-Control": "private, max-age=31536000, immutable",
-    },
-  });
+/** Serves the first of `keys` that exists, so the browser shows it only as an image and keeps it, since it never changes. */
+export async function getPhotoResponse(bucket: R2Bucket, keys: string[]): Promise<Response> {
+  for (const key of keys) {
+    const photo = await bucket.get(key);
+    if (!photo) continue;
+    return new Response(photo.body, {
+      headers: {
+        "Content-Type": "image/jpeg",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Cache-Control": "private, max-age=31536000, immutable",
+      },
+    });
+  }
+  return text("Not found", 404);
 }

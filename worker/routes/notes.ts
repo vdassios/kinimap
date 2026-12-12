@@ -7,8 +7,10 @@ import {
   SITE_PHOTO_LIMIT,
   deleteNotePhotos,
   getPhotoResponse,
+  photoKey,
   putNotePhotos,
   reserveR2Writes,
+  thumbKey,
 } from "../photos";
 import { parseNoteRequest, parsePhotoIndex, parseSeq } from "../validation";
 
@@ -35,13 +37,19 @@ async function conflict(db: D1Database, mapId: string, id: string): Promise<Resp
 }
 
 /** Adds a note while the map and the site have room for its photos; they go to R2 first and leave it if no row is saved. */
-async function createNote({ DB: db, PHOTOS: bucket }: Env, mapId: string, note: NoteInput, photos: Uint8Array[]): Promise<Response> {
+async function createNote(
+  { DB: db, PHOTOS: bucket }: Env,
+  mapId: string,
+  note: NoteInput,
+  photos: Uint8Array[],
+  thumbs: Uint8Array[],
+): Promise<Response> {
   const count = photos.length;
   if (count) {
     const existing = await findNote(db, mapId, note.id);
     if (existing) return json(existing, 409);
-    await reserveR2Writes(db, count);
-    await putNotePhotos(bucket, mapId, note.id, photos);
+    await reserveR2Writes(db, 2 * count);
+    await putNotePhotos(bucket, mapId, note.id, photos, thumbs);
   }
   const findOrDropPhotos = async () => {
     const current = await findNote(db, mapId, note.id);
@@ -88,8 +96,8 @@ async function editNote(db: D1Database, mapId: string, note: NoteInput, seq: num
 export async function saveNote(env: Env, mapId: string, id: string, request: Request): Promise<Response> {
   const body = await parseNoteRequest(request, id);
   if (!body) return text("Bad note", 400);
-  const { note, photos } = body;
-  return note.seq === undefined ? createNote(env, mapId, note, photos) : editNote(env.DB, mapId, note, note.seq);
+  const { note, photos, thumbs } = body;
+  return note.seq === undefined ? createNote(env, mapId, note, photos, thumbs) : editNote(env.DB, mapId, note, note.seq);
 }
 
 /** Deletes a note only if it still has the `seq` the deleting visitor saw, then its photos. */
@@ -108,7 +116,10 @@ export async function deleteNote({ DB: db, PHOTOS: bucket }: Env, mapId: string,
   return json(deleted);
 }
 
-export async function getPhoto(photos: R2Bucket, mapId: string, noteId: string, indexParam: string): Promise<Response> {
+/** Serves a photo, or its preview when `thumb` is set; a photo saved before previews existed serves itself as its preview. */
+export async function getPhoto(photos: R2Bucket, mapId: string, noteId: string, indexParam: string, thumb: boolean): Promise<Response> {
   const index = parsePhotoIndex(indexParam);
-  return index === null ? text("Bad photo", 400) : getPhotoResponse(photos, mapId, noteId, index);
+  if (index === null) return text("Bad photo", 400);
+  const full = photoKey(mapId, noteId, index);
+  return getPhotoResponse(photos, thumb ? [thumbKey(mapId, noteId, index), full] : [full]);
 }

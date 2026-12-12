@@ -4,7 +4,7 @@
 
   let { noteId, index, onopen }: { noteId: string; index: number; onopen: () => void } = $props();
 
-  let photo = $derived(loadPhoto(noteId, index));
+  let photo = $derived(loadPhoto(noteId, index, "thumb"));
 </script>
 
 {#await photo}
@@ -14,7 +14,7 @@
 {:catch}
   <span class="slot">
     Couldn't load
-    <button type="button" class="btn btn-quiet" onclick={() => (photo = loadPhoto(noteId, index))}>Retry</button>
+    <button type="button" class="btn btn-quiet" onclick={() => (photo = loadPhoto(noteId, index, "thumb"))}>Retry</button>
   </span>
 {/await}
 

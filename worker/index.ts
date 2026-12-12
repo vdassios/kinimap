@@ -35,8 +35,8 @@ const ROUTES: Route[] = [
     },
   },
   {
-    path: new RegExp(`^/api/notes/(${ID})/photos/(\\d+)$`),
-    methods: { GET: ({ env, mapId, params: [id, index] }) => getPhoto(env.PHOTOS, mapId, id, index) },
+    path: new RegExp(`^/api/notes/(${ID})/photos/(\\d+)(/thumb)?$`),
+    methods: { GET: ({ env, mapId, params: [id, index, thumb] }) => getPhoto(env.PHOTOS, mapId, id, index, thumb !== undefined) },
   },
   {
     path: new RegExp(`^/api/verdicts/(${ID})$`),

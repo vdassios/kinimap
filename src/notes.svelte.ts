@@ -10,6 +10,7 @@ import {
   type Verdict,
   type Visitor,
 } from "../shared/protocol";
+import type { PreparedPhoto } from "./photo";
 import { storageGet, storageSet } from "./storage";
 import { savedVisitorName, visitorId } from "./visitor";
 
@@ -226,18 +227,24 @@ export function startSync(): () => void {
   };
 }
 
-function noteBody(note: NoteInput, photos: Blob[]): BodyInit {
+function noteBody(note: NoteInput, photos: PreparedPhoto[]): BodyInit {
   if (!photos.length) return JSON.stringify(note);
   const form = new FormData();
   form.set("note", JSON.stringify(note));
-  for (const photo of photos) form.append("photo", photo, "photo.jpg");
+  for (const { photo, thumb } of photos) {
+    form.append("photo", photo, "photo.jpg");
+    form.append("thumb", thumb, "thumb.jpg");
+  }
   return form;
 }
 
-export const saveNote = (note: NoteInput, photos: Blob[] = []) =>
+export const saveNote = (note: NoteInput, photos: PreparedPhoto[] = []) =>
   attempt(async () => apply([await call<Note>(`/notes/${note.id}`, { method: "PUT", body: noteBody(note, photos) })]));
 
-export const fetchPhoto = async (noteId: string, index: number) => (await send(`/notes/${noteId}/photos/${index}`)).blob();
+export type PhotoSize = "thumb" | "full";
+
+export const fetchPhoto = async (noteId: string, index: number, size: PhotoSize) =>
+  (await send(`/notes/${noteId}/photos/${index}${size === "thumb" ? "/thumb" : ""}`)).blob();
 
 export const deleteNote = (note: Note) =>
   attempt(async () => apply([await call<Note>(`/notes/${note.id}?seq=${note.seq}`, { method: "DELETE" })]));

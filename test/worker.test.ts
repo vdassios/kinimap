@@ -47,6 +47,8 @@ const PIN = { lat: 37.97, lng: 23.72, visitor: "v1" };
 const PHOTO = jpeg(SOI, JFIF, EXIF, FRAME, SCAN, EOI);
 const STRIPPED_PHOTO = jpeg(SOI, JFIF, FRAME, SCAN, EOI);
 const OTHER_PHOTO = jpeg(SOI, QUANT, FRAME, SCAN, EOI);
+const THUMB = jpeg(SOI, JFIF, EXIF, QUANT, FRAME, SCAN, EOI);
+const STRIPPED_THUMB = jpeg(SOI, JFIF, QUANT, FRAME, SCAN, EOI);
 
 type WorkerRequest = Parameters<typeof worker.fetch>[0];
 
@@ -61,10 +63,11 @@ const send = (mapId: string, path: string, init: RequestInit = {}, workerEnv = e
 
 const put = (mapId: string, path: string, body: unknown) => send(mapId, path, { method: "PUT", body: JSON.stringify(body) });
 
-function putPhotos(mapId: string, noteId: string, photos: Uint8Array[]) {
+function putPhotos(mapId: string, noteId: string, photos: Uint8Array[], thumbs = photos.map(() => THUMB)) {
   const form = new FormData();
   form.append("note", JSON.stringify({ ...PIN, text: "" }));
   for (const photo of photos) form.append("photo", new File([photo], "photo.jpg", { type: "image/jpeg" }));
+  for (const thumb of thumbs) form.append("thumb", new File([thumb], "thumb.jpg", { type: "image/jpeg" }));
   return send(mapId, `notes/${noteId}`, { method: "PUT", body: form });
 }
 
@@ -84,8 +87,8 @@ async function sync(mapId: string, since = 0): Promise<SyncResponse> {
   return response.json();
 }
 
-async function photoBytes(mapId: string, noteId: string, index: number) {
-  return new Uint8Array(await (await send(mapId, `notes/${noteId}/photos/${index}`)).arrayBuffer());
+async function photoBytes(mapId: string, noteId: string, index: number, size = "") {
+  return new Uint8Array(await (await send(mapId, `notes/${noteId}/photos/${index}${size}`)).arrayBuffer());
 }
 
 async function photoKeys(mapId: string, prefix = "") {
@@ -242,11 +245,32 @@ describe("optimistic concurrency", () => {
 });
 
 describe("photos", () => {
-  it("stores uploads without their metadata", async () => {
+  it("stores uploads and their previews without their metadata", async () => {
     const { id: mapId } = await newMap();
-    expect((await putPhotos(mapId, "p1", [PHOTO, OTHER_PHOTO])).status).toBe(200);
+    expect((await putPhotos(mapId, "p1", [PHOTO, OTHER_PHOTO], [THUMB, OTHER_PHOTO])).status).toBe(200);
     expect(await photoBytes(mapId, "p1", 0)).toEqual(STRIPPED_PHOTO);
     expect(await photoBytes(mapId, "p1", 1)).toEqual(OTHER_PHOTO);
+    expect(await photoBytes(mapId, "p1", 0, "/thumb")).toEqual(STRIPPED_THUMB);
+    expect(await photoBytes(mapId, "p1", 1, "/thumb")).toEqual(OTHER_PHOTO);
+  });
+
+  it("rejects a form with fewer previews than photos", async () => {
+    const { id: mapId } = await newMap();
+    expect((await putPhotos(mapId, "p1", [PHOTO, PHOTO], [THUMB])).status).toBe(400);
+    expect(await photoKeys(mapId)).toEqual([]);
+  });
+
+  it("serves a photo saved without a preview as its own preview", async () => {
+    const { id: mapId } = await newMap();
+    await env.PHOTOS.put(`${mapId}/old/0`, STRIPPED_PHOTO);
+    expect(await photoBytes(mapId, "old", 0, "/thumb")).toEqual(STRIPPED_PHOTO);
+  });
+
+  it("deletes a note's photos and previews with the note", async () => {
+    const { id: mapId } = await newMap();
+    const note: Note = await (await putPhotos(mapId, "p1", [PHOTO, PHOTO])).json();
+    expect((await send(mapId, `notes/p1?seq=${note.seq}`, { method: "DELETE" })).status).toBe(200);
+    expect(await photoKeys(mapId)).toEqual([]);
   });
 
   it("rejects a file that is not a JPEG", async () => {
@@ -319,7 +343,7 @@ describe("photos", () => {
     expect(duplicate.status).toBe(409);
     expect(await duplicate.json()).toEqual(original);
     expect(await photoBytes(mapId, "p1", 0)).toEqual(STRIPPED_PHOTO);
-    expect(await photoKeys(mapId)).toEqual([`${mapId}/p1/0`]);
+    expect(await photoKeys(mapId)).toEqual([`${mapId}/p1/0`, `${mapId}/p1/0/thumb`]);
   });
 });
 

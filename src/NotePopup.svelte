@@ -8,6 +8,7 @@
   import NoteItem from "./NoteItem.svelte";
   import { notesState, type Note } from "./notes.svelte";
   import ParcelDetails from "./ParcelDetails.svelte";
+  import type { PreparedPhoto } from "./photo";
   import PhotoLightbox from "./PhotoLightbox.svelte";
 
   interface Props {
@@ -25,7 +26,7 @@
   );
 
   let draft = $state("");
-  let pending = $state.raw<Blob[]>([]);
+  let pending = $state.raw<PreparedPhoto[]>([]);
   let editing = $state.raw<Note | null>(null);
   let editText = $state("");
   let viewing = $state.raw<(string | Promise<string>)[] | null>(null);

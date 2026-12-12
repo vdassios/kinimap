@@ -7,7 +7,7 @@
 
 <span class="photo">
   <button type="button" class="open" title="Open the photo full size" onclick={onopen}>
-    <img {src} alt="Attached to the note" />
+    <img {src} alt="Attached to the note" decoding="async" />
   </button>
   {#if onremove}
     <button type="button" class="remove" aria-label="Remove photo" onclick={onremove}>

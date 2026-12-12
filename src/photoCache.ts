@@ -1,6 +1,6 @@
-import { fetchPhoto, notesState } from "./notes.svelte";
+import { fetchPhoto, notesState, type PhotoSize } from "./notes.svelte";
 
-const MAX_PHOTOS = 100;
+const MAX_PHOTOS = 30;
 
 type Entry = { url: Promise<string>; loaded?: string };
 
@@ -21,13 +21,13 @@ function evictLoaded(): void {
   }
 }
 
-/** Returns an object URL for a note's photo, fetching it once per open map and keeping the 100 most recently used. A failed load is forgotten, so calling again retries. */
-export function loadPhoto(noteId: string, index: number): Promise<string> {
+/** Returns an object URL for a note's photo or its preview, fetching each once per open map and keeping the 30 most recently used. A failed load is forgotten, so calling again retries. */
+export function loadPhoto(noteId: string, index: number, size: PhotoSize): Promise<string> {
   if (notesState.mapId !== entriesMapId) {
     clear();
     entriesMapId = notesState.mapId;
   }
-  const key = `${entriesMapId}/${noteId}/${index}`;
+  const key = `${entriesMapId}/${noteId}/${index}/${size}`;
   const cached = entries.get(key);
   if (cached) {
     entries.delete(key);
@@ -35,7 +35,7 @@ export function loadPhoto(noteId: string, index: number): Promise<string> {
     return cached.url;
   }
   const entry: Entry = {
-    url: fetchPhoto(noteId, index).then((blob) => {
+    url: fetchPhoto(noteId, index, size).then((blob) => {
       if (entries.get(key) !== entry) throw new Error("You opened another map before the photo loaded.");
       entry.loaded = URL.createObjectURL(blob);
       evictLoaded();

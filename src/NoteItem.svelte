@@ -29,7 +29,7 @@
 
   function viewPhotos(index: number) {
     onview(
-      Array.from({ length: note.photos }, (_, each) => loadPhoto(note.id, each)),
+      Array.from({ length: note.photos }, (_, each) => loadPhoto(note.id, each, "full")),
       index,
     );
   }

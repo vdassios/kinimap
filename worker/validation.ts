@@ -7,6 +7,7 @@ import {
   NOTE_TEXT_MAX_LENGTH,
   PHOTO_MAX_BYTES,
   PHOTOS_PER_NOTE,
+  THUMB_MAX_BYTES,
   VERDICTS,
   type Note,
   type NoteInput,
@@ -18,7 +19,7 @@ import { readPhotos } from "./photos";
 type Fields = Record<string, unknown>;
 type Place = Pick<Note, "kaek" | "lat" | "lng">;
 
-const FORM_MAX_BYTES = PHOTOS_PER_NOTE * PHOTO_MAX_BYTES + FORM_OVERHEAD_BYTES;
+const FORM_MAX_BYTES = PHOTOS_PER_NOTE * (PHOTO_MAX_BYTES + THUMB_MAX_BYTES) + FORM_OVERHEAD_BYTES;
 const TOKEN_MAX_LENGTH = 128;
 
 const isFields = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -87,32 +88,36 @@ function parseNote(id: string, fields: Fields | null, photoCount: number): NoteI
 interface NoteBody {
   fields: Fields | null;
   photos: Uint8Array[];
+  thumbs: Uint8Array[];
 }
 
-/** Reads a form with the note's JSON in `note` and one to six JPEGs in `photo`. */
+/** Reads a form with the note's JSON in `note`, one to six JPEGs in `photo`, and a preview of each in `thumb`. */
 async function parseNoteForm(request: Request): Promise<NoteBody | null> {
   const bytes = await readBoundedBytes(request, FORM_MAX_BYTES);
   const headers = { "Content-Type": request.headers.get("Content-Type") ?? "" };
   const form = await new Response(bytes, { headers }).formData().catch(() => null);
   const note = form?.get("note");
   const files = form?.getAll("photo") ?? [];
-  if (typeof note !== "string" || files.length < 1 || files.length > PHOTOS_PER_NOTE) return null;
-  const photos = await readPhotos(files);
-  return photos && { fields: parseFields(note), photos };
+  const thumbFiles = form?.getAll("thumb") ?? [];
+  if (typeof note !== "string" || files.length < 1 || files.length > PHOTOS_PER_NOTE || thumbFiles.length !== files.length) return null;
+  const photos = await readPhotos(files, PHOTO_MAX_BYTES);
+  const thumbs = photos && (await readPhotos(thumbFiles, THUMB_MAX_BYTES));
+  return photos && thumbs && { fields: parseFields(note), photos, thumbs };
 }
 
 export interface NoteRequest {
   note: NoteInput;
   photos: Uint8Array[];
+  thumbs: Uint8Array[];
 }
 
 /** Reads a note sent as JSON, or as a form with photos. */
 export async function parseNoteRequest(request: Request, id: string): Promise<NoteRequest | null> {
   const body = request.headers.get("Content-Type")?.startsWith("multipart/form-data")
     ? await parseNoteForm(request)
-    : { fields: await parseJsonBody(request), photos: [] };
+    : { fields: await parseJsonBody(request), photos: [], thumbs: [] };
   const note = body && parseNote(id, body.fields, body.photos.length);
-  return note && { note, photos: body.photos };
+  return note && { note, photos: body.photos, thumbs: body.thumbs };
 }
 
 export function parseVerdict(kaek: string, fields: Fields | null): Omit<ParcelVerdict, "updated_at"> | null {

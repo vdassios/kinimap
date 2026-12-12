@@ -4,20 +4,20 @@
   import { CAMERA, IMAGE } from "./icons";
   import { saveNote } from "./notes.svelte";
   import Photo from "./Photo.svelte";
-  import { preparePhoto } from "./photo";
+  import { preparePhoto, type PreparedPhoto } from "./photo";
   import { visitorId } from "./visitor";
 
   interface Props {
     place: { kaek: string; lat: null; lng: null } | { kaek: null; lat: number; lng: number };
     draft: string;
-    pending: Blob[];
+    pending: PreparedPhoto[];
     onview: (photos: string[], index: number) => void;
     onadded: () => void;
   }
 
   let { place, draft = $bindable(), pending = $bindable(), onview, onadded }: Props = $props();
 
-  let pendingUrls = $state.raw<string[]>([]);
+  let pendingUrls = $state.raw<{ photos: string[]; thumbs: string[] }>({ photos: [], thumbs: [] });
   let preparing = $state(false);
   let adding = $state(false);
   let error = $state("");
@@ -25,9 +25,12 @@
   const label = $derived(place.kaek ? "Add a note" : "Add note here");
 
   $effect(() => {
-    const urls = pending.map((blob) => URL.createObjectURL(blob));
+    const urls = {
+      photos: pending.map(({ photo }) => URL.createObjectURL(photo)),
+      thumbs: pending.map(({ thumb }) => URL.createObjectURL(thumb)),
+    };
     pendingUrls = urls;
-    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+    return () => [...urls.photos, ...urls.thumbs].forEach((url) => URL.revokeObjectURL(url));
   });
 
   async function pickPhotos(event: Event & { currentTarget: HTMLInputElement }) {
@@ -84,8 +87,12 @@
 <div class="composer">
   {#if pending.length}
     <div class="photo-strip">
-      {#each pendingUrls as src, index (src)}
-        <Photo {src} onopen={() => onview(pendingUrls, index)} onremove={() => (pending = pending.filter((_, each) => each !== index))} />
+      {#each pendingUrls.thumbs as src, index (src)}
+        <Photo
+          {src}
+          onopen={() => onview(pendingUrls.photos, index)}
+          onremove={() => (pending = pending.filter((_, each) => each !== index))}
+        />
       {/each}
     </div>
   {/if}
