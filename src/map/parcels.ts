@@ -1,6 +1,6 @@
 import * as L from "leaflet";
 import type { Parcel } from "../../shared/parcel";
-import { verdictOf } from "../notes.svelte";
+import { verdictOf, type Verdict } from "../notes.svelte";
 import { OVERLAY, verdictStyle, type Basemap } from "../theme";
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -12,6 +12,7 @@ async function fetchJson<T>(url: string): Promise<T> {
 /** Draws the search area and the candidate parcels; `loaded` settles once both files have loaded or either has failed. */
 export function parcelLayers(map: L.Map, onclick: (parcel: Parcel, latlng: L.LatLng) => void) {
   const polygons = new Map<string, L.Polygon<Parcel>>();
+  const styledVerdicts = new Map<string, Verdict | null>();
   let basemap: Basemap = "map";
   let selected: string | null = null;
 
@@ -35,6 +36,7 @@ export function parcelLayers(map: L.Map, onclick: (parcel: Parcel, latlng: L.Lat
     onEachFeature: ({ properties: parcel }, layer) => {
       const polygon = layer as L.Polygon<Parcel>;
       polygons.set(parcel.kaek, polygon);
+      styledVerdicts.set(parcel.kaek, verdictOf(parcel));
       polygon
         .on("click", (event) => onclick(parcel, event.latlng))
         .on("mouseover", () => polygon.setStyle(style(parcel, true)))
@@ -56,13 +58,18 @@ export function parcelLayers(map: L.Map, onclick: (parcel: Parcel, latlng: L.Lat
     loaded: Promise.all([parcelsLoaded, areaLoaded]).then(([parcels, bounds]) => ({ parcels, bounds })),
     find: (kaek: string) => polygons.get(kaek),
 
-    /** Restyles every parcel for the basemap and shows only those that pass `visible`. */
+    /** Restyles the parcels whose verdict changed, or all of them for a new basemap, and shows only those that pass `visible`. */
     show(next: Basemap, visible: (parcel: Parcel) => boolean) {
+      const basemapChanged = next !== basemap;
       basemap = next;
-      area.resetStyle();
-      for (const polygon of polygons.values()) {
+      if (basemapChanged) area.resetStyle();
+      for (const [kaek, polygon] of polygons) {
         const parcel = polygon.feature!.properties;
-        polygon.setStyle(style(parcel));
+        const verdict = verdictOf(parcel);
+        if (basemapChanged || styledVerdicts.get(kaek) !== verdict) {
+          polygon.setStyle(style(parcel));
+          styledVerdicts.set(kaek, verdict);
+        }
         if (visible(parcel)) map.addLayer(polygon);
         else map.removeLayer(polygon);
       }
