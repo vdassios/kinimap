@@ -44,7 +44,7 @@ export function parcelLayers(map: L.Map, onclick: (parcel: Parcel, latlng: L.Lat
 
   const areaLoaded = fetchJson<GeoJSON.GeoJsonObject>("/search-area.geojson").then((data) => {
     area.addData(data);
-    map.fitBounds(area.getBounds());
+    if (map.hasLayer(area)) map.fitBounds(area.getBounds(), { animate: false });
     return area.getBounds();
   });
   const parcelsLoaded = fetchJson<GeoJSON.FeatureCollection<GeoJSON.Geometry, Parcel>>("/candidates.geojson").then((data) => {

@@ -123,6 +123,7 @@
         return "";
       }
       const bounds = await geocode(query, await searchArea);
+      if (removed) return "";
       if (!bounds) return "No address found in the municipality.";
       leaflet.fitBounds(bounds, { maxZoom: 19 });
       foundAt = bounds.getCenter();
