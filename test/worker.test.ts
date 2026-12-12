@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { getPlatformProxy } from "wrangler";
+import { Miniflare } from "miniflare";
+import cloudflare from "../cloudflare.config";
 import {
   API_VERSION,
   JSON_BODY_MAX_BYTES,
@@ -14,12 +15,23 @@ import type { Env } from "../worker/env";
 import worker from "../worker/index";
 import { EOI, EXIF, FRAME, JFIF, QUANT, SCAN, SOI, jpeg } from "./jpegs";
 
+const { name, compatibilityDate, env: bindings } = cloudflare.worker;
+const miniflare = new Miniflare({
+  workers: [
+    {
+      config: {
+        name,
+        compatibilityDate,
+        env: bindings,
+        manifest: { mainModule: "index.js", modules: { "index.js": { type: "esm", contents: "export default {};" } } },
+      },
+    },
+  ],
+});
 let env: Env;
-let dispose: () => Promise<void>;
 
 beforeAll(async () => {
-  const proxy = await getPlatformProxy<Env>({ configPath: "wrangler.jsonc", persist: false });
-  ({ env, dispose } = proxy);
+  env = await miniflare.getBindings<Env>();
   for (const file of readdirSync("migrations").sort()) {
     const statements = readFileSync(`migrations/${file}`, "utf8")
       .split(";")
@@ -28,7 +40,7 @@ beforeAll(async () => {
   }
 });
 
-afterAll(() => dispose());
+afterAll(() => miniflare.dispose());
 
 const PIN = { lat: 37.97, lng: 23.72, visitor: "v1" };
 const PHOTO = jpeg(SOI, JFIF, EXIF, FRAME, SCAN, EOI);

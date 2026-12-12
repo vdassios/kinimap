@@ -134,7 +134,7 @@ To check your changes, run the tests (`pnpm test`), the type checks (`pnpm typec
 pnpm test && pnpm typecheck && pnpm lint && pnpm format:check && pnpm build
 ```
 
-The API tests in `test/worker.test.ts` call the Worker directly on an in-memory D1 database and R2 bucket from wrangler's `getPlatformProxy()`, with every migration applied. `getPlatformProxy()` reads `wrangler.jsonc`, so keep the bindings in that file the same as in `cloudflare.config.ts`, which configures everything else. The tests need no running server and leave `.cloudflare/state` alone. Local D1 runs one write at a time, so the concurrency tests check that parallel writes get unique `seq` values without errors, not how real D1 interleaves them.
+The API tests in `test/worker.test.ts` call the Worker directly on an in-memory D1 database and R2 bucket from Miniflare, with every migration applied. They take the bindings from `cloudflare.config.ts`, so they always match the deployed Worker. The tests need no running server and leave `.cloudflare/state` alone. Local D1 runs one write at a time, so the concurrency tests check that parallel writes get unique `seq` values without errors, not how real D1 interleaves them.
 
 The tests in `test/browser/` run frontend code in Node by stubbing browser globals such as `localStorage`, `navigator`, and `document`. They type-check with the DOM library through `tsconfig.json`. The other tests type-check with the Workers types through `tsconfig.test.json`, which leaves out `test/browser/`.
 
