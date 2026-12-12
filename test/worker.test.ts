@@ -175,6 +175,19 @@ describe("isolation between maps", () => {
   });
 });
 
+describe("visitor names", () => {
+  it("refuses a name another visitor on the map uses, ignoring case, but lets its owner save it again", async () => {
+    const [a, b] = await Promise.all([newMap(), newMap()]);
+    expect((await put(a.id, "visitors/v1", { name: "Ann" })).status).toBe(200);
+
+    const taken = await put(a.id, "visitors/v2", { name: " ann " });
+    expect(taken.status).toBe(422);
+    expect((await put(a.id, "visitors/v1", { name: "ANN" })).status).toBe(200);
+    expect((await put(b.id, "visitors/v2", { name: "Ann" })).status).toBe(200);
+    expect((await sync(a.id)).visitors).toEqual([{ id: "v1", name: "ANN" }]);
+  });
+});
+
 describe("concurrent writes", () => {
   it("gives every create and edit a unique seq within each map", async () => {
     const maps = await Promise.all([newMap(), newMap()]);

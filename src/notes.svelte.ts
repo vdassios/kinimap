@@ -108,6 +108,7 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
     throw new Error("No map at this link.");
   }
   if (response.status === 403) throw new Error("That token doesn't match this map.");
+  if (response.status === 422) throw new Error("Someone on this map already uses that name. Pick another.");
   if (response.status === 409) throw new Conflict(await response.json());
   if (response.status === 507) throw new Error(`This map holds its limit of ${PHOTOS_PER_MAP} photos. Delete some to add more.`);
   if (response.status === 503) throw new Error("The site has reached its photo limit for now. Try again tomorrow.");
