@@ -11,3 +11,8 @@ export interface Parcel {
   neighbour_uses: string[];
   no_use_neighbour_count: number;
 }
+
+export const SEARCH_AREA_BOUNDS: [[number, number], [number, number]] = [
+  [37.9488434, 23.6870046],
+  [38.03276, 23.7904386],
+];

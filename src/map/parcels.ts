@@ -44,18 +44,14 @@ export function parcelLayers(map: L.Map, onclick: (parcel: Parcel, latlng: L.Lat
     },
   }).addTo(map);
 
-  const areaLoaded = fetchJson<GeoJSON.GeoJsonObject>("/search-area.geojson").then((data) => {
-    area.addData(data);
-    if (map.hasLayer(area)) map.fitBounds(area.getBounds(), { animate: false });
-    return area.getBounds();
-  });
+  const areaLoaded = fetchJson<GeoJSON.GeoJsonObject>("/search-area.geojson").then((data) => area.addData(data));
   const parcelsLoaded = fetchJson<GeoJSON.FeatureCollection<GeoJSON.Geometry, Parcel>>("/candidates.geojson").then((data) => {
     candidates.addData(data);
     return data.features.map((feature) => feature.properties);
   });
 
   return {
-    loaded: Promise.all([parcelsLoaded, areaLoaded]).then(([parcels, bounds]) => ({ parcels, bounds })),
+    loaded: Promise.all([parcelsLoaded, areaLoaded]).then(([parcels]) => parcels),
     find: (kaek: string) => polygons.get(kaek),
 
     /** Restyles the parcels whose verdict changed, or all of them for a new basemap, and shows only those that pass `visible`. */

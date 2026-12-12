@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as L from "leaflet";
   import { untrack, type ComponentProps } from "svelte";
-  import type { Parcel } from "../shared/parcel";
+  import { SEARCH_AREA_BOUNDS, type Parcel } from "../shared/parcel";
   import { KAEK_RE } from "../shared/protocol";
   import DeleteMapDialog from "./DeleteMapDialog.svelte";
   import DeletionLinkDialog from "./DeletionLinkDialog.svelte";
@@ -57,7 +57,8 @@
   }
 
   function createMap(node: HTMLDivElement) {
-    const leaflet = L.map(node, { zoomControl: false }).setView([37.9838, 23.7275], 14);
+    const searchArea = L.latLngBounds(SEARCH_AREA_BOUNDS);
+    const leaflet = L.map(node, { zoomControl: false }).fitBounds(searchArea);
     leaflet.attributionControl.getContainer()!.tabIndex = 0;
     map = leaflet;
 
@@ -71,12 +72,11 @@
     });
 
     const layers = parcelLayers(leaflet, (parcel, latlng) => openPopup({ parcel, latlng }, latlng));
-    const searchArea = layers.loaded.then((loaded) => {
-      parcels = loaded.parcels;
-      return loaded.bounds;
-    });
     let removed = false;
-    searchArea.catch(() => (loadFailed = !removed));
+    layers.loaded.then(
+      (loaded) => (parcels = loaded),
+      () => (loadFailed = !removed),
+    );
     $effect(() => {
       if (!parcels.length) return;
       const activity = parcelActivity();
@@ -122,7 +122,7 @@
         openPopup({ parcel, latlng: bounds.getCenter() }, bounds.getCenter());
         return "";
       }
-      const bounds = await geocode(query, await searchArea);
+      const bounds = await geocode(query, searchArea);
       if (removed) return "";
       if (!bounds) return "No address found in the municipality.";
       leaflet.fitBounds(bounds, { maxZoom: 19 });

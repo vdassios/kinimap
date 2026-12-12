@@ -46,7 +46,7 @@ Parcels come from the Hellenic Cadastre (Ktimatologio) public parcel layer, whic
 https://services-eu1.arcgis.com/40tFGWzosjaLJpmn/arcgis/rest/services/GEOTEMAXIA_LEITOURGOUN_ON_gdb/FeatureServer/0
 ```
 
-The data covers land parcels (γεωτεμάχια), not building footprints. The search area in `public/search-area.geojson` is the Municipality of Athens boundary from OpenStreetMap (relation `R1370736`).
+The data covers land parcels (γεωτεμάχια), not building footprints. The search area in `public/search-area.geojson` is the Municipality of Athens boundary from OpenStreetMap (relation `R1370736`). The map opens framed on that boundary's bounding box, which `SEARCH_AREA_BOUNDS` in `shared/parcel.ts` holds. When you edit the file, update the constant to match: `pnpm test` fails until they agree.
 
 A parcel is a candidate when all of these hold:
 
