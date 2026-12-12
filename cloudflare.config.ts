@@ -11,7 +11,7 @@ export default defineConfig({
     env: {
       DB: bindings.d1({
         name: "athens-map",
-        id: "00000000-0000-4000-8000-000000000000",
+        id: "ffb1850d-5a78-424d-9b1d-5e48216de8fa",
       }),
       PHOTOS: bindings.r2({
         name: "kinimap-photos",
