@@ -120,7 +120,7 @@ export async function parseNoteRequest(request: Request, id: string): Promise<No
   return note && { note, photos: body.photos, thumbs: body.thumbs };
 }
 
-export function parseVerdict(kaek: string, fields: Fields | null): Omit<ParcelVerdict, "updated_at"> | null {
+export function parseVerdict(kaek: string, fields: Fields | null): Pick<ParcelVerdict, "kaek" | "verdict" | "visitor"> | null {
   const { verdict = undefined, visitor = undefined } = fields ?? {};
   if (!isKaek(kaek) || !isEntityId(visitor)) return null;
   if (verdict !== null && !VERDICTS.includes(verdict as never)) return null;

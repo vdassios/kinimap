@@ -25,9 +25,9 @@ export const selectNotesSince = (db: D1Database, mapId: string, since: number) =
 const findNote = (db: D1Database, mapId: string, id: string) =>
   db.prepare(`SELECT ${NOTE_COLUMNS} FROM notes WHERE map_id = ? AND id = ?`).bind(mapId, id).first<Note>();
 
-/** Takes the map's next seq and runs the note write that uses it in one transaction; returns the written row. */
-async function writeWithNextSeq(db: D1Database, mapId: string, write: D1PreparedStatement): Promise<Note | undefined> {
-  const [, written] = await db.batch<Note>([db.prepare("UPDATE maps SET next_seq = next_seq + 1 WHERE id = ?").bind(mapId), write]);
+/** Takes the map's next seq and runs the write that uses it in one transaction; returns the written row. */
+export async function writeWithNextSeq<T>(db: D1Database, mapId: string, write: D1PreparedStatement): Promise<T | undefined> {
+  const [, written] = await db.batch<T>([db.prepare("UPDATE maps SET next_seq = next_seq + 1 WHERE id = ?").bind(mapId), write]);
   return written.results[0];
 }
 
@@ -65,7 +65,7 @@ async function createNote(
        RETURNING ${NOTE_COLUMNS}`,
     )
     .bind(note.id, mapId, note.kaek, note.lat, note.lng, note.text, note.visitor, Date.now(), count, PHOTOS_PER_MAP, SITE_PHOTO_LIMIT);
-  const created = await writeWithNextSeq(db, mapId, insert).catch(async (error: unknown) => {
+  const created = await writeWithNextSeq<Note>(db, mapId, insert).catch(async (error: unknown) => {
     await findOrDropPhotos();
     throw error;
   });
@@ -85,7 +85,7 @@ async function editNote(db: D1Database, mapId: string, note: NoteInput, seq: num
        RETURNING ${NOTE_COLUMNS}`,
     )
     .bind(note.text, note.visitor, Date.now(), mapId, note.id, seq);
-  const edited = await writeWithNextSeq(db, mapId, update);
+  const edited = await writeWithNextSeq<Note>(db, mapId, update);
   if (edited) return json(edited);
   const current = await findNote(db, mapId, note.id);
   if (!current) return text("Not found", 404);
@@ -110,7 +110,7 @@ export async function deleteNote({ DB: db, PHOTOS: bucket }: Env, mapId: string,
        WHERE map_id = ?2 AND id = ?3 AND seq = ?4 AND deleted_at IS NULL RETURNING ${NOTE_COLUMNS}`,
     )
     .bind(Date.now(), mapId, id, seq);
-  const deleted = await writeWithNextSeq(db, mapId, update);
+  const deleted = await writeWithNextSeq<Note>(db, mapId, update);
   if (!deleted) return conflict(db, mapId, id);
   if (deleted.photos) await deleteNotePhotos(bucket, mapId, id, deleted.photos).catch((error: unknown) => console.error(error));
   return json(deleted);

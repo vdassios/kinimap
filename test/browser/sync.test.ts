@@ -70,11 +70,29 @@ describe("map sync", () => {
 
     const older = saveVerdict(kaek, "yes");
     const newer = saveVerdict(kaek, "no");
-    answers[1](Response.json({ kaek, verdict: "no", updated_at: 2, visitor: "me" }));
+    answers[1](Response.json({ kaek, verdict: "no", updated_at: 2, visitor: "me", seq: 2 }));
     await newer;
-    answers[0](Response.json({ kaek, verdict: "yes", updated_at: 1, visitor: "me" }));
+    answers[0](Response.json({ kaek, verdict: "yes", updated_at: 1, visitor: "me", seq: 1 }));
     await older;
 
     expect(notesState.verdicts[kaek]).toBe("no");
+  });
+
+  it("asks each sync only for what changed after the newest note or verdict it has", async () => {
+    stubDocument(false);
+    const verdict = { kaek: "050123456789", verdict: "yes", updated_at: 1, visitor: "v1", seq: 5 };
+    const urls: string[] = [];
+    const fetch = async (url: string) => {
+      urls.push(url);
+      return urls.length === 1 ? Response.json({ notes: [], verdicts: [verdict], visitors: [] }) : emptySync();
+    };
+    vi.stubGlobal("fetch", fetch);
+    const { notesState, startSync } = await openMap();
+
+    const stop = startSync();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(urls).toEqual(["/api/sync?since=0", "/api/sync?since=5", "/api/sync?since=5"]);
+    expect(notesState.verdicts[verdict.kaek]).toBe("yes");
+    stop();
   });
 });

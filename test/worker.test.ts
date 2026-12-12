@@ -397,6 +397,22 @@ describe("sync", () => {
       { id: "b", text: "b", deleted: true },
     ]);
   });
+
+  it("returns only the verdicts set or cleared after a seq, in the same order as notes", async () => {
+    const { id: mapId } = await newMap();
+    await put(mapId, "verdicts/050097669011", { verdict: "yes", visitor: "v1" });
+    const note = await newNote(mapId, "a");
+    await put(mapId, "verdicts/050097669012", { verdict: "no", visitor: "v1" });
+    await put(mapId, "verdicts/050097669011", { verdict: null, visitor: "v2" });
+
+    const changes = await sync(mapId, note.seq);
+    expect(changes.notes).toEqual([]);
+    expect(changes.verdicts.map(({ kaek, verdict, seq }) => ({ kaek, verdict, after: seq > note.seq }))).toEqual([
+      { kaek: "050097669012", verdict: "no", after: true },
+      { kaek: "050097669011", verdict: null, after: true },
+    ]);
+    expect((await sync(mapId, changes.verdicts.at(-1)!.seq)).verdicts).toEqual([]);
+  });
 });
 
 describe("security headers", () => {

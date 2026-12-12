@@ -27,6 +27,7 @@ export interface ParcelVerdict {
   verdict: Verdict | null;
   updated_at: number | null;
   visitor: string | null;
+  seq: number;
 }
 
 export interface Visitor {
@@ -55,4 +56,4 @@ export const MAP_ID_RE = /^[0-9a-f]{32}$/;
 export const KAEK_RE = /^\d{12}$/;
 export const ENTITY_ID_RE = /^[\w-]{1,64}$/;
 
-export const API_VERSION = 7;
+export const API_VERSION = 8;

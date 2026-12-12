@@ -45,13 +45,13 @@ let lastVisit = Date.now();
 export const changedSinceLastVisit = (change: Parameters<typeof isRecent>[0]) => isRecent(change, lastVisit, visitorId);
 
 const known = new Map<string, Note>();
+const verdictSeqs = new Map<string, number>();
 let cursor = 0;
 let synced = false;
-let verdictSaves = 0;
-const savingVerdicts = new Map<string, number>();
 
 function initMap(mapId: string | null): void {
   known.clear();
+  verdictSeqs.clear();
   cursor = 0;
   synced = false;
   lastVisit = Number(storageGet(lastVisitKey(mapId))) || Date.now();
@@ -145,8 +145,11 @@ async function attempt(action: () => Promise<void>): Promise<Outcome> {
   }
 }
 
+/** Keeps the newest version of each changed verdict, so an answer that arrives late never undoes a later save. */
 function applyVerdicts(rows: ParcelVerdict[]): void {
   for (const row of rows) {
+    if (row.seq <= (verdictSeqs.get(row.kaek) ?? 0)) continue;
+    verdictSeqs.set(row.kaek, row.seq);
     notesState.verdicts[row.kaek] = row.verdict;
     notesState.recentVerdicts[row.kaek] = changedSinceLastVisit(row);
   }
@@ -181,13 +184,12 @@ const SYNC_MAX_INTERVAL = 60_000;
 /** Fetches what changed on the map and returns whether it worked; a failure shows in `syncError` until a sync succeeds. */
 async function sync(): Promise<boolean> {
   const mapId = notesState.mapId;
-  const savesBefore = verdictSaves;
   try {
     const { notes, verdicts, visitors } = await call<SyncResponse>(`/sync?since=${cursor}`);
     const first = !synced;
     apply(notes);
-    cursor = notes.at(-1)?.seq ?? cursor;
-    if (verdictSaves === savesBefore) applyVerdicts(verdicts.filter(({ kaek }) => !savingVerdicts.has(kaek)));
+    applyVerdicts(verdicts);
+    cursor = Math.max(cursor, notes.at(-1)?.seq ?? 0, verdicts.at(-1)?.seq ?? 0);
     applyNames(visitors);
     storageSet(lastVisitKey(mapId), String(Date.now()));
     notesState.syncError = "";
@@ -249,20 +251,11 @@ export const fetchPhoto = async (noteId: string, index: number, size: PhotoSize)
 export const deleteNote = (note: Note) =>
   attempt(async () => apply([await call<Note>(`/notes/${note.id}?seq=${note.seq}`, { method: "DELETE" })]));
 
-/** Saves a parcel's verdict; only the answer to the parcel's latest save applies, so overlapping saves keep the newest choice. */
 export const saveVerdict = (kaek: string, verdict: Verdict | null) =>
   attempt(async () => {
-    const request = ++verdictSaves;
-    savingVerdicts.set(kaek, request);
-    try {
-      const saved = await call<ParcelVerdict>(`/verdicts/${kaek}`, {
-        method: "PUT",
-        body: JSON.stringify({ verdict, visitor: visitorId }),
-      });
-      if (savingVerdicts.get(kaek) === request) applyVerdicts([saved]);
-    } finally {
-      if (savingVerdicts.get(kaek) === request) savingVerdicts.delete(kaek);
-    }
+    applyVerdicts([
+      await call<ParcelVerdict>(`/verdicts/${kaek}`, { method: "PUT", body: JSON.stringify({ verdict, visitor: visitorId }) }),
+    ]);
   });
 
 export const saveName = (name: string) =>

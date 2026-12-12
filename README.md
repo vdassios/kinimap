@@ -148,7 +148,7 @@ pnpm format
 
 ### How the API stays consistent
 
-Each map counts its note changes in `maps.next_seq`. Every note create, edit, and delete takes the next number and writes the note in one D1 batch, so the changes on a map get increasing `seq` values in commit order, and a client that asks for changes `since` a number never misses one.
+Each map counts its note and verdict changes in `maps.next_seq`. Every note create, edit, and delete, and every verdict save, takes the next number and writes the row in one D1 batch. The changes on a map then get increasing `seq` values in commit order, so a client that asks for changes `since` a number never misses one. A cleared verdict stays as a row with no verdict, so a sync passes the clear on like any other change.
 
 Photos live in R2 under `<map id>/<note id>/<index>`, and their previews under `<map id>/<note id>/<index>/thumb`, so D1 and R2 can disagree when a request fails halfway. The Worker orders its writes so that a failure leaves at worst an unused photo, never a note without its photos:
 
