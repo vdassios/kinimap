@@ -4,21 +4,18 @@ export const BASEMAPS = ["map", "satellite"] as const;
 
 export type Basemap = (typeof BASEMAPS)[number];
 
-const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
-
 export const POSITRON_STYLE = "https://tiles.openfreemap.org/styles/positron";
 
 export const ESRI_IMAGERY = {
-  url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
+  url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
   attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community",
 };
 
-export const ESRI_STREETS = {
-  url: `${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`,
-  attribution: "Streets &copy; Esri",
-};
-
 export const IMAGERY_PAINT = { "raster-saturation": -0.25, "raster-brightness-max": 0.88, "raster-contrast": 0.04 };
+
+export const SATELLITE_LINE_PAINT = { "line-opacity": 0.45 };
+
+export const SATELLITE_LABEL_PAINT = { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,0.75)", "text-halo-width": 1.4 };
 
 export const VERDICT_COLOURS: Record<Verdict, string> = { yes: "#059669", maybe: "#d97706", no: "#dc2626" };
 

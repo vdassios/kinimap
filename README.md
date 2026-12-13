@@ -81,13 +81,13 @@ It writes `public/candidates.geojson` and prints the use codes and the counts ab
 
 ## Map tiles
 
-The map is drawn with MapLibre GL. The street map is OpenFreeMap's Positron style, drawn from vector tiles, with building outlines stronger than the style's own so that buildings sharing walls read as separate shapes. The satellite view is Esri's World Imagery with its World Transportation streets on top. Neither OpenFreeMap nor Esri needs a key.
+The map is drawn with MapLibre GL. The street map is OpenFreeMap's Positron style, drawn from vector tiles, with building outlines stronger than the style's own so that buildings sharing walls read as separate shapes. The satellite view is Esri's World Imagery, with the street map's roads drawn faintly on top and its labels in white with a dark halo. Neither OpenFreeMap nor Esri needs a key.
 
 OpenFreeMap's vector tiles stop at zoom 14. At closer zooms, the map draws the zoom-14 tiles larger, so it fetches no new street tiles.
 
-Labels are drawn as text, so they stay the same size while you zoom.
+On both basemaps, labels are drawn as text from the vector tiles, so they stay the same size while you zoom.
 
-Both basemaps live in one MapLibre style, and choosing Map or Satellite only shows one set of layers and hides the other. The parcels, notes, and selection stay as they are, and MapLibre fetches no tiles for the hidden basemap.
+Both basemaps live in one MapLibre style, and choosing Map or Satellite only shows one set of layers and hides the other. The parcels, notes, and selection stay as they are. Both basemaps draw from the same vector tiles, so switching fetches no new street tiles, and MapLibre fetches no imagery while the street map shows.
 
 MapLibre parses tiles in a web worker. `src/map/basemap.ts` passes the worker's URL to `setWorkerUrl`, because Vite's dependency pre-bundling breaks the relative URL that MapLibre would otherwise use, and the map stays blank with "Worker failed to load".
 

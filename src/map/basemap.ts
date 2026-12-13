@@ -1,13 +1,7 @@
-import {
-  Map as MapLibreMap,
-  setWorkerUrl,
-  type LayerSpecification,
-  type RasterSourceSpecification,
-  type StyleSpecification,
-} from "maplibre-gl";
+import { Map as MapLibreMap, setWorkerUrl, type LayerSpecification, type StyleSpecification } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import type { Bounds } from "../geo";
-import { BASEMAPS, ESRI_IMAGERY, ESRI_STREETS, IMAGERY_PAINT, POSITRON_STYLE, type Basemap } from "../theme";
+import { BASEMAPS, ESRI_IMAGERY, IMAGERY_PAINT, POSITRON_STYLE, SATELLITE_LABEL_PAINT, SATELLITE_LINE_PAINT, type Basemap } from "../theme";
 
 setWorkerUrl(workerUrl);
 
@@ -23,29 +17,38 @@ const BUILDING_OUTLINE: LayerSpecification = {
   },
 };
 
-function esri({ url, attribution }: { url: string; attribution: string }): RasterSourceSpecification {
-  return { type: "raster", tiles: [url], tileSize: 256, maxzoom: 19, attribution };
+/** Returns a hidden copy of a street map line or text layer, restyled to draw over the imagery, or nothing for any other layer. */
+function satelliteCopy(layer: LayerSpecification): LayerSpecification[] {
+  const id = `satellite-${layer.id}`;
+  if (layer.type === "line") {
+    return [{ ...layer, id, layout: { ...layer.layout, visibility: "none" }, paint: { ...layer.paint, ...SATELLITE_LINE_PAINT } }];
+  }
+  if (layer.type === "symbol" && layer.layout?.["text-field"]) {
+    return [{ ...layer, id, layout: { ...layer.layout, visibility: "none" }, paint: { ...layer.paint, ...SATELLITE_LABEL_PAINT } }];
+  }
+  return [];
 }
 
 /** Opens a map framed on the bounds, with the street and satellite basemaps in one style; `show` switches between them by layer visibility. */
 export function openMap(container: HTMLElement, bounds: Bounds) {
-  const layers: Record<Basemap, string[]> = { map: [], satellite: ["satellite-imagery", "satellite-streets"] };
+  const layers: Record<Basemap, string[]> = { map: [], satellite: [] };
 
   function transformStyle(_previous: StyleSpecification | undefined, style: StyleSpecification): StyleSpecification {
+    const streets = style.layers.flatMap(satelliteCopy);
     style.layers.splice(style.layers.findIndex((layer) => layer.id === "building") + 1, 0, BUILDING_OUTLINE);
     layers.map = style.layers.filter((layer) => layer.layout?.visibility !== "none").map((layer) => layer.id);
-    style.sources["satellite-imagery"] = esri(ESRI_IMAGERY);
-    style.sources["satellite-streets"] = esri(ESRI_STREETS);
+    style.sources["satellite-imagery"] = {
+      type: "raster",
+      tiles: [ESRI_IMAGERY.url],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: ESRI_IMAGERY.attribution,
+    };
     style.layers.push(
       { id: "satellite-imagery", type: "raster", source: "satellite-imagery", layout: { visibility: "none" }, paint: IMAGERY_PAINT },
-      {
-        id: "satellite-streets",
-        type: "raster",
-        source: "satellite-streets",
-        layout: { visibility: "none" },
-        paint: { "raster-opacity": 0.72 },
-      },
+      ...streets,
     );
+    layers.satellite = ["satellite-imagery", ...streets.map((layer) => layer.id)];
     return style;
   }
 
