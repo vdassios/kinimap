@@ -1,5 +1,4 @@
 import { HttpError, text } from "./http";
-import { stripJpegMetadata } from "./jpeg";
 
 export const SITE_PHOTO_LIMIT = 9_000;
 export const DAILY_R2_WRITE_LIMIT = 25_000;
@@ -23,13 +22,15 @@ export async function reserveR2Writes(db: D1Database, writes: number): Promise<v
 export const photoKey = (mapId: string, noteId: string, index: number) => `${mapId}/${noteId}/${index}`;
 export const thumbKey = (mapId: string, noteId: string, index: number) => `${photoKey(mapId, noteId, index)}/thumb`;
 
-/** Returns the uploaded JPEGs stripped of metadata, or null when one is over `maxBytes` or not a JPEG. */
+const isJpeg = (bytes: Uint8Array) => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+
+/** Returns the uploaded JPEGs, or null when one is over `maxBytes` or doesn't start like a JPEG. */
 export async function readPhotos(files: (File | string)[], maxBytes: number): Promise<Uint8Array[] | null> {
   const photos: Uint8Array[] = [];
   for (const file of files) {
     if (!(file instanceof File) || file.size > maxBytes) return null;
-    const photo = stripJpegMetadata(new Uint8Array(await file.arrayBuffer()));
-    if (!photo) return null;
+    const photo = new Uint8Array(await file.arrayBuffer());
+    if (!isJpeg(photo)) return null;
     photos.push(photo);
   }
   return photos;

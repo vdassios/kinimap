@@ -14,7 +14,6 @@ import {
 import type { Env } from "../worker/env";
 import worker from "../worker/index";
 import { DAILY_R2_WRITE_LIMIT, SITE_PHOTO_LIMIT } from "../worker/photos";
-import { EOI, EXIF, FRAME, JFIF, QUANT, SCAN, SOI, jpeg } from "./jpegs";
 
 const { name, compatibilityDate, env: bindings } = cloudflare.worker;
 const miniflare = new Miniflare({
@@ -44,11 +43,9 @@ beforeAll(async () => {
 afterAll(() => miniflare.dispose());
 
 const PIN = { lat: 37.97, lng: 23.72, visitor: "v1" };
-const PHOTO = jpeg(SOI, JFIF, EXIF, FRAME, SCAN, EOI);
-const STRIPPED_PHOTO = jpeg(SOI, JFIF, FRAME, SCAN, EOI);
-const OTHER_PHOTO = jpeg(SOI, QUANT, FRAME, SCAN, EOI);
-const THUMB = jpeg(SOI, JFIF, EXIF, QUANT, FRAME, SCAN, EOI);
-const STRIPPED_THUMB = jpeg(SOI, JFIF, QUANT, FRAME, SCAN, EOI);
+const PHOTO = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1]);
+const OTHER_PHOTO = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 2]);
+const THUMB = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 3]);
 
 type WorkerRequest = Parameters<typeof worker.fetch>[0];
 
@@ -245,12 +242,12 @@ describe("optimistic concurrency", () => {
 });
 
 describe("photos", () => {
-  it("stores uploads and their previews without their metadata", async () => {
+  it("stores uploads and their previews", async () => {
     const { id: mapId } = await newMap();
     expect((await putPhotos(mapId, "p1", [PHOTO, OTHER_PHOTO], [THUMB, OTHER_PHOTO])).status).toBe(200);
-    expect(await photoBytes(mapId, "p1", 0)).toEqual(STRIPPED_PHOTO);
+    expect(await photoBytes(mapId, "p1", 0)).toEqual(PHOTO);
     expect(await photoBytes(mapId, "p1", 1)).toEqual(OTHER_PHOTO);
-    expect(await photoBytes(mapId, "p1", 0, "/thumb")).toEqual(STRIPPED_THUMB);
+    expect(await photoBytes(mapId, "p1", 0, "/thumb")).toEqual(THUMB);
     expect(await photoBytes(mapId, "p1", 1, "/thumb")).toEqual(OTHER_PHOTO);
   });
 
@@ -262,8 +259,8 @@ describe("photos", () => {
 
   it("serves a photo saved without a preview as its own preview", async () => {
     const { id: mapId } = await newMap();
-    await env.PHOTOS.put(`${mapId}/old/0`, STRIPPED_PHOTO);
-    expect(await photoBytes(mapId, "old", 0, "/thumb")).toEqual(STRIPPED_PHOTO);
+    await env.PHOTOS.put(`${mapId}/old/0`, PHOTO);
+    expect(await photoBytes(mapId, "old", 0, "/thumb")).toEqual(PHOTO);
   });
 
   it("deletes a note's photos and previews with the note", async () => {
@@ -342,7 +339,7 @@ describe("photos", () => {
     const duplicate = await putPhotos(mapId, "p1", [OTHER_PHOTO, OTHER_PHOTO]);
     expect(duplicate.status).toBe(409);
     expect(await duplicate.json()).toEqual(original);
-    expect(await photoBytes(mapId, "p1", 0)).toEqual(STRIPPED_PHOTO);
+    expect(await photoBytes(mapId, "p1", 0)).toEqual(PHOTO);
     expect(await photoKeys(mapId)).toEqual([`${mapId}/p1/0`, `${mapId}/p1/0/thumb`]);
   });
 });
