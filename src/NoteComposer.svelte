@@ -90,7 +90,7 @@
       {#each pendingUrls.thumbs as src, index (src)}
         <Photo
           {src}
-          onopen={() => onview({ count: pendingUrls.photos.length, load: (each) => pendingUrls.photos[each] }, index)}
+          onopen={() => onview({ count: pendingUrls.photos.length, url: (each) => pendingUrls.photos[each] }, index)}
           onremove={() => (pending = pending.filter((_, each) => each !== index))}
         />
       {/each}

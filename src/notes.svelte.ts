@@ -245,8 +245,8 @@ export const saveNote = (note: NoteInput, photos: PreparedPhoto[] = []) =>
 
 export type PhotoSize = "thumb" | "full";
 
-export const fetchPhoto = async (noteId: string, index: number, size: PhotoSize) =>
-  (await send(`/notes/${noteId}/photos/${index}${size === "thumb" ? "/thumb" : ""}`)).blob();
+export const photoUrl = (noteId: string, index: number, size: PhotoSize) =>
+  `/api/maps/${notesState.mapId}/notes/${noteId}/photos/${index}${size === "thumb" ? "/thumb" : ""}`;
 
 export const deleteNote = (note: Note) =>
   attempt(async () => apply([await call<Note>(`/notes/${note.id}?seq=${note.seq}`, { method: "DELETE" })]));

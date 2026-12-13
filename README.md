@@ -214,7 +214,7 @@ Both limits are in `worker/photos.ts`. For the free tier to hold, keep these as 
 
 To hear about any charge on the day it starts, create a budget alert of $1 in the Cloudflare dashboard, under **Billing** > **Billable Usage** > **Create budget alert**.
 
-The candidate parcels are public data and are served to anyone. Every `/api` route except map creation needs the id of an existing map in the `X-Map-Id` header.
+The candidate parcels are public data and are served to anyone. Every `/api` route except map creation and photos needs the id of an existing map in the `X-Map-Id` header. Photos load through plain `<img>` tags, which can't send headers, so a photo's URL carries its map id instead: `/api/maps/<map id>/notes/<note id>/photos/<index>`. As a result, map ids show up in Cloudflare's request logs.
 
 ### Upgrade from the single shared map
 

@@ -2,12 +2,12 @@
   import Icon from "./Icon.svelte";
   import { CLOSE } from "./icons";
 
-  let { src, onopen, onremove }: { src: string; onopen: () => void; onremove?: () => void } = $props();
+  let { src, onopen, onremove, onerror }: { src: string; onopen: () => void; onremove?: () => void; onerror?: () => void } = $props();
 </script>
 
 <span class="photo">
   <button type="button" class="open" title="Open the photo full size" onclick={onopen}>
-    <img {src} alt="Attached to the note" decoding="async" />
+    <img {src} alt="Attached to the note" decoding="async" {onerror} />
   </button>
   {#if onremove}
     <button type="button" class="remove" aria-label="Remove photo" onclick={onremove}>

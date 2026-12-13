@@ -6,12 +6,17 @@
   let { photos, index = $bindable(), onclose }: { photos: PhotoSet; index: number; onclose: () => void } = $props();
 
   const wrap = (at: number) => (at + photos.count) % photos.count;
-  const step = (by: number) => (index = wrap(index + by));
+  let failed = $state(false);
+
+  function step(by: number) {
+    failed = false;
+    index = wrap(index + by);
+  }
 
   $effect(() => {
     if (photos.count < 2) return;
-    photos.load(wrap(index - 1));
-    photos.load(wrap(index + 1));
+    new Image().src = photos.url(wrap(index - 1));
+    new Image().src = photos.url(wrap(index + 1));
   });
 
   function onkeydown(event: KeyboardEvent) {
@@ -27,13 +32,11 @@
 </script>
 
 <dialog {@attach (dialog) => dialog.showModal()} {onkeydown} onclick={closeOutsidePhoto} {onclose}>
-  {#await photos.load(index)}
-    <p>Loading…</p>
-  {:then src}
-    <img {src} alt="Photo {index + 1} of {photos.count}" />
-  {:catch}
+  {#if failed}
     <p>Couldn't load this photo.</p>
-  {/await}
+  {:else}
+    <img src={photos.url(index)} alt="Photo {index + 1} of {photos.count}" onerror={() => (failed = true)} />
+  {/if}
   <form method="dialog">
     <button class="close" aria-label="Close"><Icon path={CLOSE} size={20} /></button>
   </form>

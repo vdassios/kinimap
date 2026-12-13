@@ -1,22 +1,20 @@
 <script lang="ts">
+  import { photoUrl } from "./notes.svelte";
   import Photo from "./Photo.svelte";
-  import { loadPhoto } from "./photoCache";
 
   let { noteId, index, onopen }: { noteId: string; index: number; onopen: () => void } = $props();
 
-  let photo = $derived(loadPhoto(noteId, index, "thumb"));
+  let failed = $state(false);
 </script>
 
-{#await photo}
-  <span class="slot"></span>
-{:then src}
-  <Photo {src} {onopen} />
-{:catch}
+{#if failed}
   <span class="slot">
     Couldn't load
-    <button type="button" class="btn btn-quiet" onclick={() => (photo = loadPhoto(noteId, index, "thumb"))}>Retry</button>
+    <button type="button" class="btn btn-quiet" onclick={() => (failed = false)}>Retry</button>
   </span>
-{/await}
+{:else}
+  <Photo src={photoUrl(noteId, index, "thumb")} {onopen} onerror={() => (failed = true)} />
+{/if}
 
 <style>
   .slot {

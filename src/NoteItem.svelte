@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { deleteNote, notesState, saveNote, type Note, type Outcome } from "./notes.svelte";
+  import { deleteNote, notesState, photoUrl, saveNote, type Note, type Outcome } from "./notes.svelte";
   import type { PhotoSet } from "./photo";
-  import { loadPhoto } from "./photoCache";
   import SavedPhoto from "./SavedPhoto.svelte";
   import { colourOf, visitorId } from "./visitor";
 
@@ -29,7 +28,7 @@
   }
 
   function viewPhotos(index: number) {
-    onview({ count: note.photos, load: (each) => loadPhoto(note.id, each, "full") }, index);
+    onview({ count: note.photos, url: (each) => photoUrl(note.id, each, "full") }, index);
   }
 
   function startEdit() {

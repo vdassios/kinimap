@@ -84,8 +84,11 @@ async function sync(mapId: string, since = 0): Promise<SyncResponse> {
   return response.json();
 }
 
+const getPhoto = (mapId: string, noteId: string, index: number, size = "") =>
+  worker.fetch(new Request(`http://x/api/maps/${mapId}/notes/${noteId}/photos/${index}${size}`) as WorkerRequest, env);
+
 async function photoBytes(mapId: string, noteId: string, index: number, size = "") {
-  return new Uint8Array(await (await send(mapId, `notes/${noteId}/photos/${index}${size}`)).arrayBuffer());
+  return new Uint8Array(await (await getPhoto(mapId, noteId, index, size)).arrayBuffer());
 }
 
 async function photoKeys(mapId: string, prefix = "") {
@@ -279,7 +282,7 @@ describe("photos", () => {
 
   it("rejects a photo index past the per-note limit", async () => {
     const { id: mapId } = await newMap();
-    expect((await send(mapId, "notes/p1/photos/6")).status).toBe(400);
+    expect((await getPhoto(mapId, "p1", 6)).status).toBe(400);
   });
 
   it("refuses photos past the map's quota and removes them from storage", async () => {
@@ -416,7 +419,7 @@ describe("security headers", () => {
   it("sends them on JSON and photo responses, with a photo's own cache policy and sandbox", async () => {
     const { id: mapId } = await newMap();
     await putPhotos(mapId, "p1", [PHOTO]);
-    const [jsonResponse, photoResponse] = await Promise.all([send(mapId, "sync"), send(mapId, "notes/p1/photos/0")]);
+    const [jsonResponse, photoResponse] = await Promise.all([send(mapId, "sync"), getPhoto(mapId, "p1", 0)]);
     for (const response of [jsonResponse, photoResponse]) {
       expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
       expect(response.headers.get("X-Frame-Options")).toBe("DENY");

@@ -18,10 +18,12 @@ interface Context {
 interface Route {
   path: RegExp;
   mapless?: boolean;
+  unversioned?: boolean;
   methods: Record<string, (context: Context) => Promise<Response>>;
 }
 
 const ID = ENTITY_ID_RE.source.slice(1, -1);
+const MAP_ID = MAP_ID_RE.source.slice(1, -1);
 
 const ROUTES: Route[] = [
   { path: /^\/api\/maps$/, mapless: true, methods: { POST: ({ env }) => createMap(env.DB) } },
@@ -35,8 +37,12 @@ const ROUTES: Route[] = [
     },
   },
   {
-    path: new RegExp(`^/api/notes/(${ID})/photos/(\\d+)(/thumb)?$`),
-    methods: { GET: ({ env, mapId, params: [id, index, thumb] }) => getPhoto(env.PHOTOS, mapId, id, index, thumb !== undefined) },
+    path: new RegExp(`^/api/maps/(${MAP_ID})/notes/(${ID})/photos/(\\d+)(/thumb)?$`),
+    mapless: true,
+    unversioned: true,
+    methods: {
+      GET: ({ env, params: [mapId, id, index, thumb] }) => getPhoto(env.PHOTOS, mapId, id, index, thumb !== undefined),
+    },
   },
   {
     path: new RegExp(`^/api/verdicts/(${ID})$`),
@@ -54,10 +60,10 @@ const mapExists = async (db: D1Database, mapId: string) =>
 async function handle(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/")) return text("Not found", 404);
-  if (request.headers.get("X-Api-Version") !== String(API_VERSION)) return text("Reload the page", 426);
   const route = ROUTES.find(({ path }) => path.test(url.pathname));
-  const handler = route?.methods[request.method];
+  if (!route?.unversioned && request.headers.get("X-Api-Version") !== String(API_VERSION)) return text("Reload the page", 426);
   if (!route) return text("Not found", 404);
+  const handler = route.methods[request.method];
   if (!handler) return methodNotAllowed(Object.keys(route.methods));
   const mapId = request.headers.get("X-Map-Id") ?? "";
   if (!route.mapless && !(await mapExists(env.DB, mapId))) return text("No such map", 410);

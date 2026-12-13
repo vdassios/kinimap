@@ -7,7 +7,7 @@ const THUMB_QUALITIES = [0.7];
 
 export interface PhotoSet {
   count: number;
-  load: (index: number) => string | Promise<string>;
+  url: (index: number) => string;
 }
 
 export interface PreparedPhoto {
