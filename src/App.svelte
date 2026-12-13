@@ -1,17 +1,19 @@
 <script lang="ts">
-  import * as L from "leaflet";
+  import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
   import { untrack, type ComponentProps } from "svelte";
   import { SEARCH_AREA_BOUNDS, type Parcel } from "../shared/parcel";
   import { KAEK_RE } from "../shared/protocol";
   import DeleteMapDialog from "./DeleteMapDialog.svelte";
   import DeletionLinkDialog from "./DeletionLinkDialog.svelte";
   import { NO_FILTERS, passes, type ParcelFilters } from "./filters";
+  import { centreOf, type Bounds } from "./geo";
   import { geocode } from "./geocode";
   import HomeView from "./HomeView.svelte";
   import Icon from "./Icon.svelte";
   import { CLOSE } from "./icons";
   import Legend from "./Legend.svelte";
   import MapControls from "./MapControls.svelte";
+  import { openMap } from "./map/basemap";
   import { locator, type LocateMode } from "./map/locate";
   import { markerLayer } from "./map/markers";
   import { parcelLayers } from "./map/parcels";
@@ -19,19 +21,24 @@
   import NotePopup from "./NotePopup.svelte";
   import { notesState, OUTDATED, parcelActivity, startSync, verdictOf, type Verdict } from "./notes.svelte";
   import Search from "./Search.svelte";
-  import { BASEMAPS, MAYBE_DOTS_BACKGROUND, OVERLAY, TILE_FILTERS, TILES, VERDICT_COLOURS, type Basemap } from "./theme";
+  import { MAYBE_DOTS_BACKGROUND, OVERLAY, VERDICT_COLOURS, type Basemap } from "./theme";
   import { hasBeenAskedName, markNameAsked } from "./visitor";
 
-  const LOAD_FAILED = "The parcels didn't load. Check your connection, then reload the page.";
+  type LatLng = { lat: number; lng: number };
 
-  let map = $state.raw<L.Map>();
+  const LOAD_FAILED = "The parcels didn't load. Check your connection, then reload the page.";
+  const [[south, west], [north, east]] = SEARCH_AREA_BOUNDS;
+  const SEARCH_AREA: Bounds = [west, south, east, north];
+  const FOUND_RINGS = { "found-outer": 5, "found-inner": 2 };
+
+  let map = $state.raw<MapLibreMap>();
   let basemap = $state<Basemap>("map");
   let parcels = $state.raw<Parcel[]>([]);
   let loadFailed = $state(false);
   let activePopup = $state.raw<Omit<ComponentProps<typeof NotePopup>, "onclose"> | null>(null);
   const popupOpen = $derived(activePopup !== null);
   const selectedKaek = $derived(activePopup?.parcel?.kaek ?? null);
-  let foundAt = $state.raw<L.LatLng | null>(null);
+  let foundAt = $state.raw<LatLng | null>(null);
   let locateMode = $state<LocateMode>("off");
   let locateMessage = $state("");
   let tracker: ReturnType<typeof locator> | undefined;
@@ -50,28 +57,27 @@
     namePrompt = null;
   }
 
-  function openPopup(popup: NonNullable<typeof activePopup>, latlng: L.LatLng) {
+  function openPopup(popup: NonNullable<typeof activePopup>, latlng: LatLng) {
     activePopup = popup;
     map?.panTo(latlng);
     if (matchMedia("(max-width: 639px)").matches) legendOpen = false;
   }
 
   function createMap(node: HTMLDivElement) {
-    const searchArea = L.latLngBounds(SEARCH_AREA_BOUNDS);
-    const leaflet = L.map(node, { zoomControl: false }).fitBounds(searchArea);
-    leaflet.attributionControl.getContainer()!.tabIndex = 0;
-    map = leaflet;
-
-    const tiles = Object.fromEntries(
-      BASEMAPS.map((name) => [name, L.layerGroup(TILES[name].map(({ url, options }) => L.tileLayer(url, options)))]),
-    ) as Record<Basemap, L.LayerGroup>;
+    const { map: instance, show } = openMap(node, SEARCH_AREA);
+    let styleLoaded = $state(false);
+    instance.once("style.load", () => (styleLoaded = true));
     $effect(() => {
-      const layer = tiles[basemap].addTo(leaflet);
-      leaflet.getPane("tilePane")!.style.filter = TILE_FILTERS[basemap];
-      return () => layer.remove();
+      if (styleLoaded) return untrack(() => drawOverlays(instance, show));
     });
+    return () => instance.remove();
+  }
 
-    const layers = parcelLayers(leaflet, (parcel, latlng) => openPopup({ parcel, latlng }, latlng));
+  function drawOverlays(instance: MapLibreMap, showBasemap: (basemap: Basemap) => void) {
+    map = instance;
+    $effect(() => showBasemap(basemap));
+
+    const layers = parcelLayers(instance);
     let removed = false;
     layers.loaded.then(
       (loaded) => (parcels = loaded),
@@ -84,21 +90,31 @@
     });
     $effect(() => layers.select(selectedKaek));
 
-    const drawMarkers = markerLayer(leaflet, (markerId, latlng) => openPopup({ markerId }, latlng));
-    $effect(() => drawMarkers(notesState.notes, filters));
-
-    const found = L.layerGroup().addTo(leaflet);
+    instance.addSource("found", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    for (const [id, width] of Object.entries(FOUND_RINGS)) {
+      instance.addLayer({
+        id,
+        type: "circle",
+        source: "found",
+        paint: { "circle-radius": 14 - width / 2, "circle-opacity": 0, "circle-stroke-width": width },
+      });
+    }
     $effect(() => {
-      found.clearLayers();
-      if (!foundAt) return;
-      const { foundOuter, foundInner } = OVERLAY[basemap];
-      const ring = { radius: 14, fill: false, interactive: false };
-      L.circleMarker(foundAt, { ...ring, color: foundOuter, weight: 5 }).addTo(found);
-      L.circleMarker(foundAt, { ...ring, color: foundInner, weight: 2 }).addTo(found);
+      const features = foundAt
+        ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [foundAt.lng, foundAt.lat] } }]
+        : [];
+      instance.getSource<GeoJSONSource>("found")!.setData({ type: "FeatureCollection", features });
+    });
+    $effect(() => {
+      instance.setPaintProperty("found-outer", "circle-stroke-color", OVERLAY[basemap].foundOuter);
+      instance.setPaintProperty("found-inner", "circle-stroke-color", OVERLAY[basemap].foundInner);
     });
 
+    const markers = markerLayer(instance);
+    $effect(() => markers.draw(notesState.notes, filters));
+
     tracker = locator(
-      leaflet,
+      instance,
       () => popupOpen,
       (mode, message) => {
         locateMode = mode;
@@ -111,29 +127,32 @@
       tracker?.stopFollowing();
       const kaek = query.replace(/\s/g, "");
       if (KAEK_RE.test(kaek)) {
-        const polygon = layers.find(kaek);
-        if (!polygon) return `No candidate parcel has KAEK ${kaek}.`;
-        const parcel = polygon.feature!.properties;
+        const found = layers.find(kaek);
+        if (!found) return `No candidate parcel has KAEK ${kaek}.`;
+        const { parcel, bounds } = found;
         const verdict = verdictOf(parcel);
         hiddenVerdicts = hiddenVerdicts.filter((hidden) => hidden !== verdict);
         if (!passes(parcel, filters, parcelActivity())) filters = NO_FILTERS;
-        const bounds = polygon.getBounds();
-        leaflet.fitBounds(bounds, { maxZoom: 19, animate: false });
-        openPopup({ parcel, latlng: bounds.getCenter() }, bounds.getCenter());
+        instance.fitBounds(bounds, { maxZoom: 18, animate: false });
+        openPopup({ parcel, latlng: centreOf(bounds) }, centreOf(bounds));
         return "";
       }
-      const bounds = await geocode(query, searchArea);
+      const bounds = await geocode(query, SEARCH_AREA);
       if (removed) return "";
       if (!bounds) return "No address found in the municipality.";
-      leaflet.fitBounds(bounds, { maxZoom: 19 });
-      foundAt = bounds.getCenter();
+      instance.fitBounds(bounds, { maxZoom: 18 });
+      foundAt = centreOf(bounds);
       return "";
     };
 
-    leaflet.on("click", (event) => openPopup({ latlng: event.latlng }, event.latlng));
+    instance.on("click", ({ point, lngLat: { lat, lng } }) => {
+      const marker = markers.at(point);
+      if (marker) return openPopup({ markerId: marker.id }, marker);
+      const parcel = layers.at(point);
+      openPopup(parcel ? { parcel, latlng: { lat, lng } } : { latlng: { lat, lng } }, { lat, lng });
+    });
     return () => {
       removed = true;
-      leaflet.remove();
       map = tracker = undefined;
       locateMode = "off";
       locateMessage = "";

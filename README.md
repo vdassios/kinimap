@@ -81,16 +81,15 @@ It writes `public/candidates.geojson` and prints the use codes and the counts ab
 
 ## Map tiles
 
-The street map is CARTO's Positron, and the satellite view is Esri's World Imagery with its World Transportation streets on top. Esri needs no key. CARTO needs an API key, and `src/theme.ts` holds two of them:
+The map is drawn with MapLibre GL. The street map is OpenFreeMap's Positron style, drawn from vector tiles, with building outlines stronger than the style's own so that buildings sharing walls read as separate shapes. The satellite view is Esri's World Imagery with its World Transportation streets on top. Neither OpenFreeMap nor Esri needs a key.
 
-- On `localhost` or `127.0.0.1`, the page uses the development key.
-- Anywhere else, it uses the production key.
+OpenFreeMap's vector tiles stop at zoom 14. At closer zooms, the map draws the zoom-14 tiles larger, so it fetches no new street tiles.
 
-Each key works only from the hosts listed for it in your CARTO account. The production key allows `kinimap.va-da.workers.dev`. To serve the map from another address, add that host to the production key first, or the street map shows no tiles there.
+Labels are drawn as text, so they stay the same size while you zoom.
 
-CARTO serves raster tiles up to zoom 18, so at closer zooms the street map shows enlarged zoom-18 tiles.
+Both basemaps live in one MapLibre style, and choosing Map or Satellite only shows one set of layers and hides the other. The parcels, notes, and selection stay as they are, and MapLibre fetches no tiles for the hidden basemap.
 
-While you zoom, the map enlarges the tiles it already shows and loads new ones only when the zoom ends.
+MapLibre parses tiles in a web worker. `src/map/basemap.ts` passes the worker's URL to `setWorkerUrl`, because Vite's dependency pre-bundling breaks the relative URL that MapLibre would otherwise use, and the map stays blank with "Worker failed to load".
 
 The tile credits fold into an i badge at the bottom right. To read them, hover over the badge, or tap it on a phone. To fold them again on a phone, tap anywhere else.
 

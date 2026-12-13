@@ -1,30 +1,59 @@
-import * as L from "leaflet";
+import type { GeoJSONSource, Map as MapLibreMap, PointLike } from "maplibre-gl";
 import type { ParcelFilters } from "../filters";
+import type { LngLat } from "../geo";
 import { changedSinceLastVisit, type Note } from "../notes.svelte";
 import { colourOf } from "../visitor";
 
-/** Adds a layer of dropped-pin notes and returns a function that redraws it for the given notes and filters. */
-export function markerLayer(map: L.Map, onclick: (id: string, latlng: L.LatLng) => void) {
-  const markers = L.layerGroup().addTo(map);
-  return (notes: Note[], filters: ParcelFilters) => {
-    markers.clearLayers();
-    for (const note of notes) {
-      if (note.lat === null || note.lng === null) continue;
-      if ((filters.recent && !changedSinceLastVisit(note)) || (filters.photographed && !note.photos)) continue;
-      const marker = L.circleMarker([note.lat, note.lng], {
-        pane: "markerPane",
-        radius: 7,
-        color: "#ffffff",
-        weight: 2.5,
-        fillColor: colourOf(note.visitor),
-        fillOpacity: 1,
-        bubblingMouseEvents: false,
+const STROKE = 2.5;
+
+/** Adds a layer of dropped-pin notes; `draw` redraws it for the given notes and filters, and `at` finds the pin at a point on the screen. */
+export function markerLayer(map: MapLibreMap) {
+  let hoveredId: string | null = null;
+  map.addSource("markers", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "id" });
+  map.addLayer({
+    id: "markers",
+    type: "circle",
+    source: "markers",
+    paint: {
+      "circle-radius": ["case", ["boolean", ["feature-state", "hover"], false], 9 - STROKE / 2, 7 - STROKE / 2],
+      "circle-color": ["get", "colour"],
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": STROKE,
+    },
+  });
+
+  function hover(id: string | null) {
+    if (hoveredId !== null) map.setFeatureState({ source: "markers", id: hoveredId }, { hover: false });
+    hoveredId = id;
+    if (id !== null) map.setFeatureState({ source: "markers", id }, { hover: true });
+  }
+
+  map.on("mousemove", "markers", (event) => {
+    map.getCanvas().style.cursor = "pointer";
+    const id = String(event.features![0].id);
+    if (id !== hoveredId) hover(id);
+  });
+  map.on("mouseleave", "markers", () => {
+    map.getCanvas().style.cursor = "";
+    hover(null);
+  });
+
+  return {
+    draw(notes: Note[], filters: ParcelFilters) {
+      const features = notes.flatMap((note) => {
+        if (note.lat === null || note.lng === null) return [];
+        if ((filters.recent && !changedSinceLastVisit(note)) || (filters.photographed && !note.photos)) return [];
+        const geometry = { type: "Point", coordinates: [note.lng, note.lat] };
+        return [{ type: "Feature", geometry, properties: { id: note.id, colour: colourOf(note.visitor) } }];
       });
-      marker
-        .on("mouseover", () => marker.setRadius(9))
-        .on("mouseout", () => marker.setRadius(7))
-        .on("click", () => onclick(note.id, marker.getLatLng()))
-        .addTo(markers);
-    }
+      map.getSource<GeoJSONSource>("markers")!.setData({ type: "FeatureCollection", features });
+    },
+
+    at(point: PointLike): { id: string; lat: number; lng: number } | undefined {
+      const [feature] = map.queryRenderedFeatures(point, { layers: ["markers"] });
+      if (!feature) return undefined;
+      const [lng, lat] = (feature.geometry as { coordinates: LngLat }).coordinates;
+      return { id: String(feature.id), lat, lng };
+    },
   };
 }

@@ -1,4 +1,3 @@
-import type { TileLayerOptions } from "leaflet";
 import type { Verdict } from "../shared/protocol";
 
 export const BASEMAPS = ["map", "satellite"] as const;
@@ -7,40 +6,19 @@ export type Basemap = (typeof BASEMAPS)[number];
 
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 
-const CARTO_KEY = ["localhost", "127.0.0.1"].includes(location.hostname)
-  ? "cb1_5olw_1_9465ee205e2ea7776f4e10a5"
-  : "cb1_5olw_2_b142e8692c99ad623b46fcc9";
+export const POSITRON_STYLE = "https://tiles.openfreemap.org/styles/positron";
 
-const CARTO_ATTRIBUTION = "&copy; OpenStreetMap contributors &copy; CARTO";
-
-export const TILES: Record<Basemap, { url: string; options: TileLayerOptions }[]> = {
-  map: [
-    {
-      url: `https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`,
-      options: { subdomains: "abcd", updateWhenZooming: false, maxZoom: 21, maxNativeZoom: 18, attribution: CARTO_ATTRIBUTION },
-    },
-  ],
-  satellite: [
-    {
-      url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
-      options: {
-        updateWhenZooming: false,
-        maxZoom: 21,
-        maxNativeZoom: 19,
-        attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community",
-      },
-    },
-    {
-      url: `${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`,
-      options: { updateWhenZooming: false, maxZoom: 21, maxNativeZoom: 19, opacity: 0.72, attribution: "Streets &copy; Esri" },
-    },
-  ],
+export const ESRI_IMAGERY = {
+  url: `${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
+  attribution: "Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community",
 };
 
-export const TILE_FILTERS: Record<Basemap, string> = {
-  map: "",
-  satellite: "saturate(0.75) brightness(0.88) contrast(1.04)",
+export const ESRI_STREETS = {
+  url: `${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`,
+  attribution: "Streets &copy; Esri",
 };
+
+export const IMAGERY_PAINT = { "raster-saturation": -0.25, "raster-brightness-max": 0.88, "raster-contrast": 0.04 };
 
 export const VERDICT_COLOURS: Record<Verdict, string> = { yes: "#059669", maybe: "#d97706", no: "#dc2626" };
 

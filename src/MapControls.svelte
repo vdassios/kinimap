@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type * as L from "leaflet";
+  import type { Map as MapLibreMap } from "maplibre-gl";
   import Icon from "./Icon.svelte";
   import { LOCATE, MINUS, PLUS, USER } from "./icons";
   import type { LocateMode } from "./map/locate";
   import { BASEMAPS, type Basemap } from "./theme";
 
   interface Props {
-    map: L.Map | undefined;
+    map: MapLibreMap | undefined;
     popupOpen: boolean;
     locateMode: LocateMode;
     locateMessage: string;

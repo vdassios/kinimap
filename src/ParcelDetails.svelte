@@ -1,10 +1,10 @@
 <script lang="ts" module>
-  import * as L from "leaflet";
   import type { Parcel } from "../shared/parcel";
   import { VERDICTS, type Verdict } from "../shared/protocol";
+  import { webMercator } from "./geo";
 
-  function ktimatologioLink({ lat, lng }: { lat: number; lng: number }) {
-    const { x, y } = L.CRS.EPSG3857.project(L.latLng(lat, lng));
+  function ktimatologioLink(latlng: { lat: number; lng: number }) {
+    const { x, y } = webMercator(latlng);
     return `https://maps.ktimatologio.gr/?locale=el#widget_6=center:${x.toFixed(2)}%2C${y.toFixed(2)}%2C102100,level:20`;
   }
 

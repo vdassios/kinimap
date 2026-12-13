@@ -1,7 +1,21 @@
-import * as L from "leaflet";
+import type { ExpressionSpecification, GeoJSONSource, LayerSpecification, Map as MapLibreMap, PointLike } from "maplibre-gl";
 import type { Parcel } from "../../shared/parcel";
+import { boundsOf, type Bounds, type LngLat } from "../geo";
 import { verdictOf, type Verdict } from "../notes.svelte";
-import { OVERLAY, verdictStyle, type Basemap } from "../theme";
+import { MAYBE_DOTS_BACKGROUND, OVERLAY, VERDICT_COLOURS, verdictStyle, type Basemap } from "../theme";
+
+type ParcelFeature = { type: "Feature"; geometry: { type: "Polygon"; coordinates: LngLat[][] }; properties: Parcel };
+
+type Drawn = { parcel: Parcel; bounds: Bounds; verdict: Verdict | null; visible: boolean };
+
+type PaintProperty = Parameters<MapLibreMap["setPaintProperty"]>[1];
+
+const FILLS = ["parcels-fill", "parcels-maybe-fill"];
+
+const hovered: ExpressionSpecification = ["boolean", ["feature-state", "hover"], false];
+const selected: ExpressionSpecification = ["boolean", ["feature-state", "selected"], false];
+const isMaybe: ExpressionSpecification = ["==", ["get", "verdict"], "maybe"];
+const isVisible: ExpressionSpecification = ["==", ["get", "visible"], true];
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
@@ -9,75 +23,155 @@ async function fetchJson<T>(url: string): Promise<T> {
   return response.json();
 }
 
-/** Draws the search area and the candidate parcels; `loaded` settles once both files have loaded or either has failed. */
-export function parcelLayers(map: L.Map, onclick: (parcel: Parcel, latlng: L.LatLng) => void) {
-  const polygons = new Map<string, L.Polygon<Parcel>>();
-  const styledVerdicts = new Map<string, Verdict | null>();
-  let basemap: Basemap = "map";
-  let selected: string | null = null;
+function maybeDots(): { image: ImageData; pixelRatio: number } {
+  const size = Math.round(8 * devicePixelRatio);
+  const context = new OffscreenCanvas(size, size).getContext("2d")!;
+  context.scale(size / 8, size / 8);
+  context.fillStyle = MAYBE_DOTS_BACKGROUND;
+  context.fillRect(0, 0, 8, 8);
+  context.fillStyle = VERDICT_COLOURS.maybe;
+  context.beginPath();
+  context.arc(4, 4, 1.6, 0, 2 * Math.PI);
+  context.fill();
+  return { image: context.getImageData(0, 0, size, size), pixelRatio: size / 8 };
+}
 
-  function style(parcel: Parcel, hovered = false): L.PathOptions {
-    const base = verdictStyle(verdictOf(parcel), basemap);
-    const isSelected = parcel.kaek === selected;
-    return {
-      ...base,
-      color: isSelected ? OVERLAY[basemap].selected : base.color,
-      weight: base.weight + (hovered ? 1.25 : 0) + (isSelected ? 1.5 : 0),
-      fillOpacity: Math.min(1, base.fillOpacity + (hovered || isSelected ? 0.1 : 0)),
-    };
+function byVerdict(basemap: Basemap, pick: (style: ReturnType<typeof verdictStyle>) => string | number): ExpressionSpecification {
+  const of = (verdict: Verdict | null) => pick(verdictStyle(verdict, basemap));
+  return ["match", ["get", "verdict"], "yes", of("yes"), "maybe", of("maybe"), "no", of("no"), of(null)];
+}
+
+function layers(basemap: Basemap): LayerSpecification[] {
+  const maybe = verdictStyle("maybe", basemap);
+  const dashes = maybe.dashArray!.split(" ").map((length) => Number(length) / maybe.weight);
+  const dashArray: ExpressionSpecification = ["case", isMaybe, ["literal", dashes], ["literal", [1, 0]]];
+  const width: ExpressionSpecification = ["+", maybe.weight, ["case", hovered, 1.25, 0], ["case", selected, 1.5, 0]];
+  return [
+    {
+      id: "search-area",
+      type: "line",
+      source: "search-area",
+      paint: { "line-color": OVERLAY[basemap].area, "line-width": 2, "line-dasharray": [3, 2.5], "line-opacity": 0.75 },
+    },
+    {
+      id: "parcels-fill",
+      type: "fill",
+      source: "parcels",
+      filter: ["all", isVisible, ["!", isMaybe]],
+      paint: {
+        "fill-color": byVerdict(basemap, (style) => style.color),
+        "fill-opacity": ["+", byVerdict(basemap, (style) => style.fillOpacity), ["case", ["any", hovered, selected], 0.1, 0]],
+      },
+    },
+    {
+      id: "parcels-maybe-fill",
+      type: "fill",
+      source: "parcels",
+      filter: ["all", isVisible, isMaybe],
+      paint: { "fill-pattern": "maybe-dots", "fill-opacity": maybe.fillOpacity },
+    },
+    {
+      id: "parcels-outline",
+      type: "line",
+      source: "parcels",
+      filter: isVisible,
+      paint: {
+        "line-color": byVerdict(basemap, (style) => style.color),
+        "line-width": width,
+        "line-dasharray": dashArray,
+      },
+    },
+    {
+      id: "parcels-selected",
+      type: "line",
+      source: "parcels",
+      filter: ["==", ["get", "kaek"], ""],
+      paint: { "line-color": OVERLAY[basemap].selected, "line-width": width, "line-dasharray": dashArray },
+    },
+  ];
+}
+
+/** Draws the search area and the candidate parcels; `loaded` settles once both files have loaded or either has failed. */
+export function parcelLayers(map: MapLibreMap) {
+  const drawn = new Map<string, Drawn>();
+  let basemap: Basemap = "map";
+  let selectedKaek: string | null = null;
+  let hoveredKaek: string | null = null;
+
+  const { image, pixelRatio } = maybeDots();
+  map.addImage("maybe-dots", image, { pixelRatio });
+  map.addSource("search-area", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addSource("parcels", { type: "geojson", data: { type: "FeatureCollection", features: [] }, promoteId: "kaek" });
+  for (const layer of layers(basemap)) map.addLayer(layer);
+  const source = map.getSource<GeoJSONSource>("parcels")!;
+
+  function setState(kaek: string | null, state: { hover?: boolean; selected?: boolean }) {
+    if (kaek !== null) map.setFeatureState({ source: "parcels", id: kaek }, state);
   }
 
-  const area = L.geoJSON(undefined, {
-    interactive: false,
-    style: () => ({ color: OVERLAY[basemap].area, weight: 2, dashArray: "6 5", opacity: 0.75, fill: false }),
-  }).addTo(map);
-  const candidates = L.geoJSON<Parcel>(undefined, {
-    style: (feature) => ({ ...style(feature!.properties), bubblingMouseEvents: false }),
-    onEachFeature: ({ properties: parcel }, layer) => {
-      const polygon = layer as L.Polygon<Parcel>;
-      polygons.set(parcel.kaek, polygon);
-      styledVerdicts.set(parcel.kaek, verdictOf(parcel));
-      polygon
-        .on("click", (event) => onclick(parcel, event.latlng))
-        .on("mouseover", () => polygon.setStyle(style(parcel, true)))
-        .on("mouseout", () => polygon.setStyle(style(parcel)));
-    },
-  }).addTo(map);
+  map.on("mousemove", FILLS, (event) => {
+    map.getCanvas().style.cursor = "pointer";
+    const kaek = String(event.features![0].id);
+    if (kaek === hoveredKaek) return;
+    setState(hoveredKaek, { hover: false });
+    setState((hoveredKaek = kaek), { hover: true });
+  });
+  map.on("mouseleave", FILLS, () => {
+    map.getCanvas().style.cursor = "";
+    setState(hoveredKaek, { hover: false });
+    hoveredKaek = null;
+  });
 
-  const areaLoaded = fetchJson<GeoJSON.GeoJsonObject>("/search-area.geojson").then((data) => area.addData(data));
-  const parcelsLoaded = fetchJson<GeoJSON.FeatureCollection<GeoJSON.Geometry, Parcel>>("/candidates.geojson").then((data) => {
-    candidates.addData(data);
+  const areaLoaded = fetchJson<object>("/search-area.geojson").then((data) => map.getSource<GeoJSONSource>("search-area")!.setData(data));
+  const parcelsLoaded = fetchJson<{ features: ParcelFeature[] }>("/candidates.geojson").then((data) => {
+    const features = data.features.map(({ geometry, properties: parcel }) => {
+      const entry = { parcel, bounds: boundsOf(geometry.coordinates), verdict: verdictOf(parcel), visible: true };
+      drawn.set(parcel.kaek, entry);
+      return { type: "Feature" as const, geometry, properties: { kaek: parcel.kaek, verdict: entry.verdict, visible: true } };
+    });
+    source.setData({ type: "FeatureCollection", features });
     return data.features.map((feature) => feature.properties);
   });
 
   return {
     loaded: Promise.all([parcelsLoaded, areaLoaded]).then(([parcels]) => parcels),
-    find: (kaek: string) => polygons.get(kaek),
+    find: (kaek: string) => drawn.get(kaek),
 
-    /** Restyles the parcels whose verdict changed, or all of them for a new basemap, and shows only those that pass `visible`. */
-    show(next: Basemap, visible: (parcel: Parcel) => boolean) {
-      const basemapChanged = next !== basemap;
-      basemap = next;
-      if (basemapChanged) area.resetStyle();
-      for (const [kaek, polygon] of polygons) {
-        const parcel = polygon.feature!.properties;
-        const verdict = verdictOf(parcel);
-        if (basemapChanged || styledVerdicts.get(kaek) !== verdict) {
-          polygon.setStyle(style(parcel));
-          styledVerdicts.set(kaek, verdict);
-        }
-        if (visible(parcel)) map.addLayer(polygon);
-        else map.removeLayer(polygon);
-      }
+    /** Returns the topmost parcel drawn at a point on the screen. */
+    at(point: PointLike) {
+      const [feature] = map.queryRenderedFeatures(point, { layers: FILLS });
+      return feature && drawn.get(String(feature.id))?.parcel;
     },
 
-    /** Restyles only the previously and newly selected parcels, and brings the new one to the front. */
+    /** Repaints for a new basemap, and sends the map only the parcels whose verdict or visibility changed. */
+    show(next: Basemap, visible: (parcel: Parcel) => boolean) {
+      if (next !== basemap) {
+        basemap = next;
+        for (const layer of layers(basemap)) {
+          for (const [name, value] of Object.entries(layer.paint ?? {})) map.setPaintProperty(layer.id, name as PaintProperty, value);
+        }
+      }
+      const update = [];
+      for (const entry of drawn.values()) {
+        const verdict = verdictOf(entry.parcel);
+        const shown = visible(entry.parcel);
+        if (verdict === entry.verdict && shown === entry.visible) continue;
+        entry.verdict = verdict;
+        entry.visible = shown;
+        const addOrUpdateProperties = [
+          { key: "verdict", value: verdict },
+          { key: "visible", value: shown },
+        ];
+        update.push({ id: entry.parcel.kaek, addOrUpdateProperties });
+      }
+      if (update.length) source.updateData({ update });
+    },
+
+    /** Marks the selected parcel and outlines it on top of its neighbours. */
     select(kaek: string | null) {
-      const previous = selected === null ? undefined : polygons.get(selected);
-      selected = kaek;
-      previous?.setStyle(style(previous.feature!.properties));
-      const next = kaek === null ? undefined : polygons.get(kaek);
-      next?.setStyle(style(next.feature!.properties)).bringToFront();
+      setState(selectedKaek, { selected: false });
+      setState((selectedKaek = kaek), { selected: true });
+      map.setFilter("parcels-selected", ["all", isVisible, ["==", ["get", "kaek"], kaek ?? ""]]);
     },
   };
 }

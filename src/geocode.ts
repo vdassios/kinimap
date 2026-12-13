@@ -1,12 +1,12 @@
-import { latLngBounds, type LatLngBounds } from "leaflet";
+import type { Bounds } from "./geo";
 
 /** Returns the bounds of Nominatim's best match for the query inside the area, or undefined when nothing matches. */
-export async function geocode(query: string, area: LatLngBounds): Promise<LatLngBounds | undefined> {
+export async function geocode(query: string, area: Bounds): Promise<Bounds | undefined> {
   const params = new URLSearchParams({
     q: query,
     format: "jsonv2",
     limit: "1",
-    viewbox: area.toBBoxString(),
+    viewbox: area.join(","),
     bounded: "1",
     "accept-language": "el",
   });
@@ -15,5 +15,5 @@ export async function geocode(query: string, area: LatLngBounds): Promise<LatLng
   const [place]: { boundingbox: [string, string, string, string] }[] = await response.json();
   if (!place) return undefined;
   const [south, north, west, east] = place.boundingbox.map(Number);
-  return latLngBounds([south, west], [north, east]);
+  return [west, south, east, north];
 }

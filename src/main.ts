@@ -1,6 +1,6 @@
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/source-code-pro";
-import "leaflet/dist/leaflet.css";
+import "maplibre-gl/dist/maplibre-gl.css";
 import "./styles.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
