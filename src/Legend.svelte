@@ -17,46 +17,116 @@
 
   let header: HTMLElement;
 
-  function toggled<T>(list: T[], item: T): T[] {
-    return list.includes(item) ? list.filter((other) => other !== item) : [...list, item];
-  }
+  type Switch = "noted" | "photographed" | "singleProperty" | "recent";
+  type Segment = { label: string; title?: string; selected: boolean; toggle: () => void };
 
-  const LEGEND: { verdict: Verdict | null; label: string }[] = [
+  const VERDICTS: { verdict: Verdict | null; label: string }[] = [
     { verdict: null, label: "Unreviewed" },
     { verdict: "yes", label: "Yes" },
     { verdict: "maybe", label: "Maybe" },
     { verdict: "no", label: "No" },
   ];
 
+  const SWITCHES: { key: Switch; label: string }[] = [
+    { key: "noted", label: "With notes" },
+    { key: "photographed", label: "With photos" },
+    { key: "singleProperty", label: "Not divided into units" },
+    { key: "recent", label: "Changed since your last visit" },
+  ];
+
+  function toggled<T>(list: T[], item: T): T[] {
+    return list.includes(item) ? list.filter((other) => other !== item) : [...list, item];
+  }
+
+  /** Toggles `item` in a group's selection, and clears it once every option is picked, since that means any. */
+  function picked<T>(list: T[], item: T, options: number): T[] {
+    const next = toggled(list, item);
+    return next.length === options ? [] : next;
+  }
+
+  const formatCount = (count: number) => count.toLocaleString("en-US");
+
   const filtered = $derived(hidden.length > 0 || Object.values(filters).some((value) => (Array.isArray(value) ? value.length > 0 : value)));
 
-  const counts = $derived.by(() => {
-    const counts: Record<Verdict | "unreviewed", number> = { unreviewed: 0, yes: 0, maybe: 0, no: 0 };
+  const tally = $derived.by(() => {
     const activity = parcelActivity();
-    for (const parcel of parcels) if (passes(parcel, filters, activity)) counts[verdictOf(parcel) ?? "unreviewed"] += 1;
-    return counts;
+    const verdicts: Record<Verdict | "unreviewed", number> = { unreviewed: 0, yes: 0, maybe: 0, no: 0 };
+    for (const parcel of parcels) if (passes(parcel, filters, activity)) verdicts[verdictOf(parcel) ?? "unreviewed"] += 1;
+    const shownWith = (applied: ParcelFilters) =>
+      parcels.filter((parcel) => !hidden.includes(verdictOf(parcel)) && passes(parcel, applied, activity)).length;
+    const switches = Object.fromEntries(SWITCHES.map(({ key }) => [key, shownWith({ ...filters, [key]: true })]));
+    return { verdicts, shown: shownWith(filters), switches: switches as Record<Switch, number> };
   });
+
+  const areaSegments: Segment[] = $derived(
+    AREA_RANGES.map(({ label }, index) => ({
+      label,
+      selected: filters.areas.includes(index),
+      toggle: () => (filters = { ...filters, areas: picked(filters.areas, index, AREA_RANGES.length) }),
+    })),
+  );
+
+  const useSegments: Segment[] = $derived(
+    USES.map(({ code, label, title }) => ({
+      label,
+      title,
+      selected: filters.uses.includes(code),
+      toggle: () => (filters = { ...filters, uses: picked(filters.uses, code, USES.length) }),
+    })),
+  );
 </script>
+
+{#snippet segmented(label: string, segments: Segment[], clear: () => void)}
+  <div class="group" role="group" aria-label={label}>
+    <span class="section-label" aria-hidden="true">{label}</span>
+    <div class="segmented">
+      <button type="button" aria-pressed={!segments.some((segment) => segment.selected)} onclick={clear}>Any</button>
+      {#each segments as segment (segment.label)}
+        <button type="button" aria-pressed={segment.selected} title={segment.title} onclick={segment.toggle}>
+          {segment.label}
+        </button>
+      {/each}
+    </div>
+  </div>
+{/snippet}
 
 <section
   class="legend card"
   class:open
-  aria-label="Legend"
+  aria-label="Parcels"
   {@attach bottomSheet({ header: () => header, isOpen: () => open, setOpen: (value) => (open = value) })}
 >
-  <button type="button" class="legend-toggle" aria-expanded={open} bind:this={header} onclick={() => (open = !open)}>
-    Legend
-    <span class="chevron" class:open><Icon path={CHEVRON_UP} size={14} /></span>
-  </button>
+  <div class="header" bind:this={header}>
+    <button type="button" class="legend-toggle" aria-expanded={open} onclick={() => (open = !open)}>
+      Parcels
+      <span class="total">
+        {filtered ? `${formatCount(tally.shown)} of ${formatCount(parcels.length)}` : formatCount(parcels.length)}
+      </span>
+      <span class="chevron" class:open><Icon path={CHEVRON_UP} size={14} /></span>
+    </button>
+    <button
+      type="button"
+      class="reset"
+      style:visibility={filtered ? "visible" : "hidden"}
+      aria-label="Reset filters"
+      title="Reset filters"
+      onclick={() => {
+        filters = NO_FILTERS;
+        hidden = [];
+      }}
+    >
+      <Icon path={CLOSE} size={14} />
+    </button>
+  </div>
   <div class="body" inert={!open}>
-    <ul>
-      {#each LEGEND as { verdict, label } (label)}
+    <ul class="verdicts">
+      {#each VERDICTS as { verdict, label } (label)}
         {@const style = verdictStyle(verdict, basemap)}
         {@const shown = !hidden.includes(verdict)}
         <li>
           <button
             type="button"
-            class="filter"
+            class="verdict"
             aria-pressed={shown}
             title={shown ? `Hide ${label}` : `Show ${label}`}
             onclick={() => (hidden = toggled(hidden, verdict))}
@@ -76,77 +146,42 @@
               />
             </svg>
             <span>{label}</span>
-            <span class="count mono">{counts[verdict ?? "unreviewed"]}</span>
+            <span class="count mono">{formatCount(tally.verdicts[verdict ?? "unreviewed"])}</span>
           </button>
         </li>
       {/each}
-      <li>
-        <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
-          <circle cx="11" cy="7" r="5" style:fill="var(--text-muted)" stroke="#ffffff" stroke-width="2" />
-        </svg>
-        <span>Notes on the map</span>
-        <span class="count mono">{notesState.notes.length}</span>
-      </li>
     </ul>
-    <div class="chips" role="group" aria-label="Filters">
-      {#each AREA_RANGES as { label }, index (label)}
-        <button
-          type="button"
-          aria-pressed={filters.areas.includes(index)}
-          onclick={() => (filters = { ...filters, areas: toggled(filters.areas, index) })}
-        >
-          {label}
-        </button>
-      {/each}
-      {#each USES as { code, label, title } (code)}
-        <button
-          type="button"
-          aria-pressed={filters.uses.includes(code)}
-          {title}
-          onclick={() => (filters = { ...filters, uses: toggled(filters.uses, code) })}
-        >
-          {label}
-        </button>
-      {/each}
-      <button type="button" aria-pressed={filters.noted} onclick={() => (filters = { ...filters, noted: !filters.noted })}>
-        Has notes
-      </button>
-      <button
-        type="button"
-        aria-pressed={filters.photographed}
-        onclick={() => (filters = { ...filters, photographed: !filters.photographed })}
-      >
-        Has photos
-      </button>
-      <button
-        type="button"
-        aria-pressed={filters.singleProperty}
-        title="No horizontal or vertical properties"
-        onclick={() => (filters = { ...filters, singleProperty: !filters.singleProperty })}
-      >
-        Single property
-      </button>
-      <button
-        type="button"
-        aria-pressed={filters.recent}
-        title="Changed by others since your last visit"
-        onclick={() => (filters = { ...filters, recent: !filters.recent })}
-      >
-        Recent activity
-      </button>
-      {#if filtered}
-        <button
-          type="button"
-          class="reset"
-          onclick={() => {
-            filters = NO_FILTERS;
-            hidden = [];
-          }}
-        >
-          <Icon path={CLOSE} size={12} />
-          Reset filters
-        </button>
-      {/if}
+    <div class="section">
+      {@render segmented("Area, m²", areaSegments, () => (filters = { ...filters, areas: [] }))}
+      {@render segmented("Use", useSegments, () => (filters = { ...filters, uses: [] }))}
+    </div>
+    <div class="section" role="group" aria-labelledby="only-show">
+      <span class="section-label" id="only-show">Only show parcels</span>
+      <ul class="switches">
+        {#each SWITCHES as { key, label } (key)}
+          {@const count = tally.switches[key]}
+          <li>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={filters[key]}
+              disabled={!filters[key] && count === 0}
+              onclick={() => (filters = { ...filters, [key]: !filters[key] })}
+            >
+              <span>{label}</span>
+              <span class="count mono">{formatCount(count)}</span>
+              <span class="track" aria-hidden="true"></span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    </div>
+    <div class="notes">
+      <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
+        <circle cx="11" cy="7" r="5" style:fill="var(--text-muted)" stroke="#ffffff" stroke-width="2" />
+      </svg>
+      <span>Notes on the map</span>
+      <span class="count mono">{notesState.notes.length}</span>
     </div>
   </div>
 </section>
@@ -160,16 +195,21 @@
     overflow: hidden;
   }
   .legend.open {
-    min-width: 200px;
+    width: 288px;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding-right: 6px;
   }
   .legend-toggle {
     display: flex;
+    flex: 1;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    width: 100%;
-    height: 36px;
-    padding: 0 10px 0 12px;
+    gap: 10px;
+    height: 100%;
+    padding: 0 6px 0 12px;
     border: 0;
     background: transparent;
     font-size: 11px;
@@ -182,6 +222,15 @@
   .legend-toggle:focus-visible {
     outline-offset: -2px;
   }
+  .total {
+    margin-left: auto;
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text);
+  }
   .chevron {
     display: flex;
     transition: transform 0.15s;
@@ -189,23 +238,36 @@
   .chevron.open {
     transform: rotate(180deg);
   }
-  ul {
-    margin: 0;
-    padding: 4px 12px 10px;
-    border-top: 1px solid var(--border);
-    list-style: none;
-  }
-  li {
+  .reset {
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .reset:hover {
+    background: var(--surface-subtle);
+    color: var(--text);
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .verdicts {
+    padding: 4px 12px 8px;
+    border-top: 1px solid var(--border);
+  }
+  .verdicts li {
     height: 28px;
-    font-size: 13px;
   }
-  li svg {
-    flex: none;
-  }
-  .filter {
+  .verdict,
+  .switches button {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -217,62 +279,131 @@
     border-radius: 5px;
     background: transparent;
     font: inherit;
+    font-size: 13px;
     color: inherit;
     text-align: left;
     cursor: pointer;
   }
-  .filter:hover {
+  .verdict:hover,
+  .switches button:hover:not(:disabled) {
     background: var(--surface-subtle);
   }
-  .filter:focus-visible {
+  .verdict:focus-visible,
+  .switches button:focus-visible {
     outline-offset: -2px;
   }
-  .filter[aria-pressed="false"] svg,
-  .filter[aria-pressed="false"] span {
+  .verdict svg {
+    flex: none;
+  }
+  .verdict[aria-pressed="false"] svg,
+  .verdict[aria-pressed="false"] span {
     opacity: 0.4;
   }
-  .filter[aria-pressed="false"] span:not(.count) {
+  .verdict[aria-pressed="false"] span:not(.count) {
     text-decoration: line-through;
   }
-  .chips {
+  .section {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    max-width: 260px;
+    flex-direction: column;
+    gap: 10px;
     padding: 10px 12px 12px;
     border-top: 1px solid var(--border);
   }
-  .chips button {
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .segmented {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--radius-control);
+    background: var(--surface-subtle);
+  }
+  .segmented button {
+    flex: 1 1 auto;
     height: 26px;
-    padding: 0 10px;
-    border: 1px solid var(--border);
-    border-radius: 13px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 4px;
     background: transparent;
     font: inherit;
     font-size: 12px;
     font-weight: 600;
+    white-space: nowrap;
     color: var(--text-muted);
     cursor: pointer;
   }
-  .chips button:hover:not([aria-pressed="true"]) {
-    background: var(--surface-subtle);
+  .segmented button:hover:not([aria-pressed="true"]) {
+    color: var(--text);
   }
-  .chips .reset {
+  .segmented button[aria-pressed="true"] {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.16);
+  }
+  .switches {
+    margin-top: -4px;
+  }
+  .switches li {
+    height: 30px;
+  }
+  .switches button:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+  .track {
+    position: relative;
+    flex: none;
+    width: 28px;
+    height: 16px;
+    border-radius: 8px;
+    background: var(--border);
+    transition: background 0.15s;
+  }
+  .track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+    transition: transform 0.15s;
+  }
+  [aria-checked="true"] .track {
+    background: var(--text);
+  }
+  [aria-checked="true"] .track::after {
+    transform: translateX(12px);
+  }
+  .notes {
     display: flex;
     align-items: center;
-    gap: 4px;
-    border-style: dashed;
-  }
-  .chips button[aria-pressed="true"] {
-    border-color: var(--text);
-    background: var(--text);
-    color: #ffffff;
+    gap: 10px;
+    height: 36px;
+    padding: 0 12px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
   }
   .count {
     margin-left: auto;
     padding-left: 12px;
     font-size: 12.5px;
     color: var(--text-muted);
+  }
+  .switches .count {
+    padding-left: 8px;
   }
   @media (min-width: 640px) {
     .legend:not(.open) .body {
@@ -292,10 +423,10 @@
       user-select: none;
     }
     .legend.open {
-      min-width: 0;
+      width: auto;
       transform: none;
     }
-    .legend-toggle {
+    .header {
       position: relative;
       height: var(--sheet-peek);
       padding-top: 8px;
@@ -303,7 +434,7 @@
     .chevron {
       display: none;
     }
-    .legend-toggle::before {
+    .header::before {
       content: "";
       position: absolute;
       top: 6px;
@@ -314,16 +445,10 @@
       border-radius: 2px;
       background: var(--border);
     }
-    ul {
+    .verdicts {
       display: grid;
       grid-template-columns: 1fr 1fr;
       column-gap: 24px;
-    }
-    li:last-child {
-      grid-column: 1 / -1;
-    }
-    .chips {
-      max-width: none;
     }
   }
 </style>

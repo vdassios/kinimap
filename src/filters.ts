@@ -1,9 +1,9 @@
 import type { Parcel } from "../shared/parcel";
 
 export const AREA_RANGES = [
-  { label: "< 300 m²", min: 0, max: 300 },
-  { label: "300–1,000 m²", min: 300, max: 1000 },
-  { label: "≥ 1,000 m²", min: 1000, max: Infinity },
+  { label: "< 300", min: 0, max: 300 },
+  { label: "300–1,000", min: 300, max: 1000 },
+  { label: "≥ 1,000", min: 1000, max: Infinity },
 ];
 
 export const USES = [
