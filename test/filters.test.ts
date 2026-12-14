@@ -37,10 +37,21 @@ describe("passes", () => {
     expect(kept(parcels, { ...NO_FILTERS, area: 2 })).toEqual(["c"]);
   });
 
+  it("keeps parcels with any of the chosen uses", () => {
+    const parcels = [parcel("a", 400), { ...parcel("b", 400), use_code: "3220" }, { ...parcel("c", 400), use_code: "3230" }];
+    expect(kept(parcels, { ...NO_FILTERS, uses: ["3100", "3230"] })).toEqual(["a", "c"]);
+  });
+
   it("keeps only parcels that match every active filter", () => {
-    const parcels = [parcel("a", 400), parcel("b", 400, 3), parcel("c", 400, 0, 2), parcel("d", 150)];
-    const filters = { area: 1, noted: true, photographed: true, singleProperty: true, recent: true };
-    const all = ["a", "b", "c", "d"];
+    const parcels = [
+      parcel("a", 400),
+      parcel("b", 400, 3),
+      parcel("c", 400, 0, 2),
+      parcel("d", 150),
+      { ...parcel("e", 400), use_code: "3230" },
+    ];
+    const filters = { area: 1, uses: ["3100"], noted: true, photographed: true, singleProperty: true, recent: true };
+    const all = ["a", "b", "c", "d", "e"];
     expect(kept(parcels, filters, all, all, all)).toEqual(["a"]);
     expect(kept(parcels, filters, ["b"], all, all)).toEqual([]);
     expect(kept(parcels, filters, all, ["b"], all)).toEqual([]);

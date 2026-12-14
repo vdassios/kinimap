@@ -19,6 +19,7 @@ To record the group's call on a parcel, open it and choose YES, MAYBE, or NO. Th
 To narrow the parcels further, choose the chips under the legend's rows. The map then shows only the parcels that match every chip you turned on, and the legend's verdict counts include only those parcels:
 
 - An area chip, such as **300–1,000 m²**, keeps parcels whose area falls in that range. A range includes its lower bound, so a parcel of exactly 300 m² falls in 300–1,000 m². Only one area chip is on at a time.
+- A use chip, such as **Retail**, keeps parcels with that listed main use: **Office** is "Τράπεζα – Γραφείο – Επιχείρηση", **Retail** is "Εμπόριο", and **Hotel & dining** is "Ξενοδοχείο – Εστιατόριο". Turn on more than one use chip to keep parcels with any of those uses.
 - **Has notes** keeps parcels with at least one note.
 - **Has photos** keeps parcels with at least one photo in their notes. It also hides the notes dropped on the map that have no photos.
 - **Single property** keeps parcels with no horizontal and no vertical properties registered. These are not divided into units, though they can still have more than one co-owner.

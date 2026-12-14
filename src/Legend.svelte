@@ -1,6 +1,6 @@
 <script lang="ts">
   import { bottomSheet } from "./bottomSheet";
-  import { AREA_RANGES, passes, type ParcelFilters } from "./filters";
+  import { AREA_RANGES, passes, USES, type ParcelFilters } from "./filters";
   import Icon from "./Icon.svelte";
   import { CHEVRON_UP } from "./icons";
   import type { Parcel } from "../shared/parcel";
@@ -92,6 +92,20 @@
           type="button"
           aria-pressed={filters.area === index}
           onclick={() => (filters = { ...filters, area: filters.area === index ? null : index })}
+        >
+          {label}
+        </button>
+      {/each}
+      {#each USES as { code, label, title } (code)}
+        <button
+          type="button"
+          aria-pressed={filters.uses.includes(code)}
+          {title}
+          onclick={() =>
+            (filters = {
+              ...filters,
+              uses: filters.uses.includes(code) ? filters.uses.filter((other) => other !== code) : [...filters.uses, code],
+            })}
         >
           {label}
         </button>

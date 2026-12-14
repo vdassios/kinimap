@@ -6,15 +6,22 @@ export const AREA_RANGES = [
   { label: "≥ 1,000 m²", min: 1000, max: Infinity },
 ];
 
+export const USES = [
+  { code: "3220", label: "Office", title: "Τράπεζα – Γραφείο – Επιχείρηση" },
+  { code: "3100", label: "Retail", title: "Εμπόριο" },
+  { code: "3230", label: "Hotel & dining", title: "Ξενοδοχείο – Εστιατόριο" },
+];
+
 export interface ParcelFilters {
   area: number | null;
+  uses: string[];
   noted: boolean;
   photographed: boolean;
   singleProperty: boolean;
   recent: boolean;
 }
 
-export const NO_FILTERS: ParcelFilters = { area: null, noted: false, photographed: false, singleProperty: false, recent: false };
+export const NO_FILTERS: ParcelFilters = { area: null, uses: [], noted: false, photographed: false, singleProperty: false, recent: false };
 
 export interface ParcelActivity {
   noted: Set<string | null>;
@@ -32,6 +39,7 @@ export function passes(parcel: Parcel, filters: ParcelFilters, activity: ParcelA
   const range = filters.area === null ? null : AREA_RANGES[filters.area];
   return (
     (!range || (parcel.area_m2 >= range.min && parcel.area_m2 < range.max)) &&
+    (filters.uses.length === 0 || filters.uses.includes(parcel.use_code)) &&
     (!filters.noted || activity.noted.has(parcel.kaek)) &&
     (!filters.photographed || activity.photographed.has(parcel.kaek)) &&
     (!filters.singleProperty || (parcel.prop_hor === 0 && parcel.prop_vert === 0)) &&
