@@ -32,9 +32,14 @@ const kept = (
 describe("passes", () => {
   it("puts a parcel on a range boundary in the range that starts there", () => {
     const parcels = [parcel("a", 299.9), parcel("b", 300), parcel("c", 1000)];
-    expect(kept(parcels, { ...NO_FILTERS, area: 0 })).toEqual(["a"]);
-    expect(kept(parcels, { ...NO_FILTERS, area: 1 })).toEqual(["b"]);
-    expect(kept(parcels, { ...NO_FILTERS, area: 2 })).toEqual(["c"]);
+    expect(kept(parcels, { ...NO_FILTERS, areas: [0] })).toEqual(["a"]);
+    expect(kept(parcels, { ...NO_FILTERS, areas: [1] })).toEqual(["b"]);
+    expect(kept(parcels, { ...NO_FILTERS, areas: [2] })).toEqual(["c"]);
+  });
+
+  it("keeps parcels in any of the chosen ranges", () => {
+    const parcels = [parcel("a", 150), parcel("b", 500), parcel("c", 2000)];
+    expect(kept(parcels, { ...NO_FILTERS, areas: [0, 2] })).toEqual(["a", "c"]);
   });
 
   it("keeps parcels with any of the chosen uses", () => {
@@ -50,7 +55,7 @@ describe("passes", () => {
       parcel("d", 150),
       { ...parcel("e", 400), use_code: "3230" },
     ];
-    const filters = { area: 1, uses: ["3100"], noted: true, photographed: true, singleProperty: true, recent: true };
+    const filters = { areas: [1], uses: ["3100"], noted: true, photographed: true, singleProperty: true, recent: true };
     const all = ["a", "b", "c", "d", "e"];
     expect(kept(parcels, filters, all, all, all)).toEqual(["a"]);
     expect(kept(parcels, filters, ["b"], all, all)).toEqual([]);

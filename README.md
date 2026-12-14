@@ -16,10 +16,10 @@ A note can carry up to 6 photos, with or without text. To attach photos, choose 
 
 To record the group's call on a parcel, open it and choose YES, MAYBE, or NO. The parcel is then outlined in green, dashed amber, or red, and filled faint green, with amber dots, or faint red. A parcel without a verdict keeps its solid blue outline. The latest choice wins for everyone. To clear it, click the highlighted button again. The legend at the bottom left counts the parcels for each verdict and every note on the map, whether dropped on a spot or attached to a parcel. To hide the parcels with one verdict, such as NO, choose that row in the legend, and choose it again to show them. The filter applies only in your browser and resets when you reload the page. A parcel whose verdict changes to a hidden one leaves the map. A KAEK search for a hidden parcel shows its verdict again.
 
-To narrow the parcels further, choose the chips under the legend's rows. The map then shows only the parcels that match every chip you turned on, and the legend's verdict counts include only those parcels:
+To narrow the parcels further, choose the chips under the legend's rows. The map then shows only the parcels that match every chip you turned on, and the legend's verdict counts include only those parcels. Area chips and use chips are the exception: when you turn on several area chips, a parcel needs to match only one of them, and the same goes for use chips. Each chip keeps these parcels:
 
-- An area chip, such as **300–1,000 m²**, keeps parcels whose area falls in that range. A range includes its lower bound, so a parcel of exactly 300 m² falls in 300–1,000 m². Only one area chip is on at a time.
-- A use chip, such as **Retail**, keeps parcels with that listed main use: **Office** is "Τράπεζα – Γραφείο – Επιχείρηση", **Retail** is "Εμπόριο", and **Hotel & dining** is "Ξενοδοχείο – Εστιατόριο". Turn on more than one use chip to keep parcels with any of those uses.
+- An area chip, such as **300–1,000 m²**, keeps parcels whose area falls in that range. A range includes its lower bound, so a parcel of exactly 300 m² falls in 300–1,000 m².
+- A use chip, such as **Retail**, keeps parcels with that listed main use: **Office** is "Τράπεζα – Γραφείο – Επιχείρηση", **Retail** is "Εμπόριο", and **Hotel & dining** is "Ξενοδοχείο – Εστιατόριο".
 - **Has notes** keeps parcels with at least one note.
 - **Has photos** keeps parcels with at least one photo in their notes. It also hides the notes dropped on the map that have no photos.
 - **Single property** keeps parcels with no horizontal and no vertical properties registered. These are not divided into units, though they can still have more than one co-owner.

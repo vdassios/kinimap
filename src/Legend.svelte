@@ -17,8 +17,8 @@
 
   let header: HTMLElement;
 
-  function toggle(verdict: Verdict | null) {
-    hidden = hidden.includes(verdict) ? hidden.filter((other) => other !== verdict) : [...hidden, verdict];
+  function toggled<T>(list: T[], item: T): T[] {
+    return list.includes(item) ? list.filter((other) => other !== item) : [...list, item];
   }
 
   const LEGEND: { verdict: Verdict | null; label: string }[] = [
@@ -57,7 +57,7 @@
             class="filter"
             aria-pressed={shown}
             title={shown ? `Hide ${label}` : `Show ${label}`}
-            onclick={() => toggle(verdict)}
+            onclick={() => (hidden = toggled(hidden, verdict))}
           >
             <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
               <rect
@@ -90,8 +90,8 @@
       {#each AREA_RANGES as { label }, index (label)}
         <button
           type="button"
-          aria-pressed={filters.area === index}
-          onclick={() => (filters = { ...filters, area: filters.area === index ? null : index })}
+          aria-pressed={filters.areas.includes(index)}
+          onclick={() => (filters = { ...filters, areas: toggled(filters.areas, index) })}
         >
           {label}
         </button>
@@ -101,11 +101,7 @@
           type="button"
           aria-pressed={filters.uses.includes(code)}
           {title}
-          onclick={() =>
-            (filters = {
-              ...filters,
-              uses: filters.uses.includes(code) ? filters.uses.filter((other) => other !== code) : [...filters.uses, code],
-            })}
+          onclick={() => (filters = { ...filters, uses: toggled(filters.uses, code) })}
         >
           {label}
         </button>

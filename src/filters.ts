@@ -13,7 +13,7 @@ export const USES = [
 ];
 
 export interface ParcelFilters {
-  area: number | null;
+  areas: number[];
   uses: string[];
   noted: boolean;
   photographed: boolean;
@@ -21,7 +21,7 @@ export interface ParcelFilters {
   recent: boolean;
 }
 
-export const NO_FILTERS: ParcelFilters = { area: null, uses: [], noted: false, photographed: false, singleProperty: false, recent: false };
+export const NO_FILTERS: ParcelFilters = { areas: [], uses: [], noted: false, photographed: false, singleProperty: false, recent: false };
 
 export interface ParcelActivity {
   noted: Set<string | null>;
@@ -36,9 +36,9 @@ export function isRecent(change: { updated_at: number | null; visitor: string | 
 
 /** Returns whether a parcel passes every active filter; activity holds the KAEKs with notes, with photos, and with recent changes. */
 export function passes(parcel: Parcel, filters: ParcelFilters, activity: ParcelActivity): boolean {
-  const range = filters.area === null ? null : AREA_RANGES[filters.area];
   return (
-    (!range || (parcel.area_m2 >= range.min && parcel.area_m2 < range.max)) &&
+    (filters.areas.length === 0 ||
+      filters.areas.some((index) => parcel.area_m2 >= AREA_RANGES[index].min && parcel.area_m2 < AREA_RANGES[index].max)) &&
     (filters.uses.length === 0 || filters.uses.includes(parcel.use_code)) &&
     (!filters.noted || activity.noted.has(parcel.kaek)) &&
     (!filters.photographed || activity.photographed.has(parcel.kaek)) &&
