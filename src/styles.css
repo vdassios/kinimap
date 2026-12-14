@@ -30,6 +30,11 @@ body,
   margin: 0;
 }
 
+#app {
+  position: relative;
+  overflow: clip;
+}
+
 body {
   font-family: var(--font-ui);
   color: var(--text);
