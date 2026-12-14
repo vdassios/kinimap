@@ -25,7 +25,7 @@ To narrow the parcels further, choose the chips under the legend's rows. The map
 - **Single property** keeps parcels with no horizontal and no vertical properties registered. These are not divided into units, though they can still have more than one co-owner.
 - **Recent activity** keeps parcels whose notes or verdict someone else changed since you last had this map open in this browser. It also hides the notes dropped on the map that nobody else changed in that time. Your own changes never count. Your last visit is when your open map last checked for updates, which it does every 10 seconds while its tab is showing, so on your first visit to a map the chip shows nothing. A deleted note doesn't count, and verdicts set before this chip existed don't count either.
 
-Like the verdict rows, the chips apply only in your browser and reset when you reload the page. A KAEK search for a parcel that the chips hide turns them all off.
+Like the verdict rows, the chips apply only in your browser and reset when you reload the page. To turn off every chip and show every verdict again, choose **Reset filters** at the end of the chips. It shows only while a chip is on or a verdict is hidden. A KAEK search for a parcel that the chips hide turns them all off.
 
 On a phone, the legend is a drawer at the bottom of the screen. To open it, swipe it up or tap its header. To close it, swipe it down or tap the header again.
 

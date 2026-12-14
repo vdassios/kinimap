@@ -1,8 +1,8 @@
 <script lang="ts">
   import { bottomSheet } from "./bottomSheet";
-  import { AREA_RANGES, passes, USES, type ParcelFilters } from "./filters";
+  import { AREA_RANGES, NO_FILTERS, passes, USES, type ParcelFilters } from "./filters";
   import Icon from "./Icon.svelte";
-  import { CHEVRON_UP } from "./icons";
+  import { CHEVRON_UP, CLOSE } from "./icons";
   import type { Parcel } from "../shared/parcel";
   import { notesState, parcelActivity, verdictOf, type Verdict } from "./notes.svelte";
   import { verdictStyle, type Basemap } from "./theme";
@@ -27,6 +27,8 @@
     { verdict: "maybe", label: "Maybe" },
     { verdict: "no", label: "No" },
   ];
+
+  const filtered = $derived(hidden.length > 0 || Object.values(filters).some((value) => (Array.isArray(value) ? value.length > 0 : value)));
 
   const counts = $derived.by(() => {
     const counts: Record<Verdict | "unreviewed", number> = { unreviewed: 0, yes: 0, maybe: 0, no: 0 };
@@ -132,6 +134,19 @@
       >
         Recent activity
       </button>
+      {#if filtered}
+        <button
+          type="button"
+          class="reset"
+          onclick={() => {
+            filters = NO_FILTERS;
+            hidden = [];
+          }}
+        >
+          <Icon path={CLOSE} size={12} />
+          Reset filters
+        </button>
+      {/if}
     </div>
   </div>
 </section>
@@ -241,6 +256,12 @@
   }
   .chips button:hover:not([aria-pressed="true"]) {
     background: var(--surface-subtle);
+  }
+  .chips .reset {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-style: dashed;
   }
   .chips button[aria-pressed="true"] {
     border-color: var(--text);
