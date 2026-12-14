@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import type { Parcel } from "../shared/parcel";
   import Icon from "./Icon.svelte";
+  import { bottomSheet, MOBILE, scrollWhenFull, slideOut } from "./bottomSheet";
   import { CLOSE } from "./icons";
   import { modal } from "./modal";
   import NoteComposer from "./NoteComposer.svelte";
@@ -32,11 +33,13 @@
   let viewing = $state.raw<PhotoSet | null>(null);
   let viewingIndex = $state(0);
   let notesList = $state<HTMLUListElement>();
+  let dialog: HTMLDialogElement;
+  let leaving: Animation | null = null;
 
   const shown = $derived(editing && !notes.some((note) => note.id === editing?.id) ? [...notes, editing] : notes);
 
   $effect(() => {
-    if (markerId && shown.length === 0) onclose();
+    if (markerId && shown.length === 0) close();
   });
 
   $effect(() => {
@@ -44,8 +47,17 @@
     return () => (notesState.unsaved = false);
   });
 
-  function dismiss() {
-    if (!notesState.unsaved) onclose();
+  onDestroy(() => leaving?.cancel());
+
+  function close(velocity = 0) {
+    if (!MOBILE.matches) return onclose();
+    if (leaving) return;
+    leaving = slideOut(dialog, velocity);
+    leaving.finished.then(onclose, () => {});
+  }
+
+  function dismiss(velocity = 0) {
+    if (!notesState.unsaved) close(velocity);
   }
 
   function view(photos: PhotoSet, index: number) {
@@ -54,21 +66,27 @@
   }
 
   async function added() {
-    if (!parcel) return onclose();
+    if (!parcel) return close();
     await tick();
     notesList?.lastElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 </script>
 
-<dialog {@attach modal(dismiss)} aria-label={parcel ? `ΚΑΕΚ ${parcel.kaek}` : "Note"}>
-  <button type="button" class="btn btn-quiet close" aria-label="Close" onclick={onclose}><Icon path={CLOSE} size={18} /></button>
-  <div class="popup card" class:pin={!parcel}>
+<dialog
+  bind:this={dialog}
+  {@attach modal(dismiss)}
+  {@attach bottomSheet({ peek: () => 0, isOpen: () => true, setOpen: (open, velocity) => open || dismiss(velocity) })}
+  aria-label={parcel ? `ΚΑΕΚ ${parcel.kaek}` : "Note"}
+>
+  <div class="grip"></div>
+  <button type="button" class="btn btn-quiet close" aria-label="Close" onclick={() => close()}><Icon path={CLOSE} size={18} /></button>
+  <div class="popup card" class:pin={!parcel} {@attach scrollWhenFull}>
     {#if parcel}
       <ParcelDetails {parcel} {latlng} />
     {/if}
 
     {#if shown.length}
-      <ul class="notes" bind:this={notesList}>
+      <ul class="notes" bind:this={notesList} {@attach scrollWhenFull}>
         {#each shown as note (note.id)}
           <NoteItem {note} bind:editing bind:editText onview={view} />
         {/each}
@@ -105,7 +123,7 @@
     gap: 14px;
     max-height: calc(100dvh - 32px);
     padding: 16px;
-    overflow-y: auto;
+    overflow: hidden;
     overscroll-behavior: contain;
     font-size: 13px;
     line-height: 1.45;
@@ -124,6 +142,9 @@
     width: 32px;
     padding: 0;
   }
+  .grip {
+    display: none;
+  }
   .popup > :global(*) {
     flex-shrink: 0;
   }
@@ -135,7 +156,7 @@
     max-height: 260px;
     margin: 0 -12px 0 -4px;
     padding: 0 12px 0 4px;
-    overflow-y: auto;
+    overflow: hidden;
     overscroll-behavior: contain;
     list-style: none;
   }
@@ -143,15 +164,47 @@
     dialog {
       width: 100%;
       margin-bottom: 0;
+      transition: transform 0.2s ease;
+      animation: slide-up 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+      touch-action: none;
+    }
+    dialog::backdrop {
+      opacity: var(--sheet-open, 1);
+      transition-property: opacity;
+      transition-duration: inherit;
+      transition-timing-function: inherit;
     }
     .popup {
       border-bottom: 0;
-      border-radius: var(--radius-card) var(--radius-card) 0 0;
+      border-radius: 16px 16px 0 0;
     }
-    .notes {
-      flex-shrink: 0;
-      max-height: none;
-      overflow: visible;
+    .popup:not(.pin) {
+      padding-top: 24px;
+    }
+    .grip {
+      position: absolute;
+      z-index: 1;
+      top: 0;
+      right: 0;
+      left: 0;
+      display: block;
+      height: 24px;
+    }
+    .grip::before {
+      content: "";
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      width: 36px;
+      height: 4px;
+      margin-left: -18px;
+      border-radius: 2px;
+      background: var(--border);
+    }
+  }
+  @keyframes slide-up {
+    from {
+      transform: translateY(100%);
     }
   }
 </style>

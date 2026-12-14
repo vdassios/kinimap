@@ -94,7 +94,7 @@
   class="legend card"
   class:open
   aria-label="Parcels"
-  {@attach bottomSheet({ header: () => header, isOpen: () => open, setOpen: (value) => (open = value) })}
+  {@attach bottomSheet({ peek: () => header.offsetHeight, isOpen: () => open, setOpen: (value) => (open = value) })}
 >
   <div class="header" bind:this={header}>
     <button type="button" class="legend-toggle" aria-expanded={open} onclick={() => (open = !open)}>
@@ -418,7 +418,7 @@
       border-bottom: 0;
       border-radius: 16px 16px 0 0;
       transform: translateY(calc(100% - var(--sheet-peek)));
-      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+      transition: transform 0.2s ease;
       touch-action: none;
       user-select: none;
     }
