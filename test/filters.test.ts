@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRecent, NO_FILTERS, passes } from "../src/filters";
+import { isRecent, NO_FILTERS, passes, threadsOf } from "../src/filters";
 import type { Parcel } from "../shared/parcel";
 
 function parcel(kaek: string, area_m2: number, prop_hor = 0, prop_vert = 0): Parcel {
@@ -70,5 +70,17 @@ describe("isRecent", () => {
     expect(isRecent({ updated_at: 2000, visitor: "me" }, 1000, "me")).toBe(false);
     expect(isRecent({ updated_at: 1000, visitor: "other" }, 1000, "me")).toBe(false);
     expect(isRecent({ updated_at: null, visitor: null }, 1000, "me")).toBe(false);
+  });
+});
+
+describe("threadsOf", () => {
+  it("stacks the notes dropped on one spot into one thread and leaves out parcel notes", () => {
+    const notes = [
+      { id: "a", kaek: null, lat: 37.98, lng: 23.72 },
+      { id: "b", kaek: "050681726008", lat: null, lng: null },
+      { id: "c", kaek: null, lat: 37.99, lng: 23.73 },
+      { id: "d", kaek: null, lat: 37.98, lng: 23.72 },
+    ];
+    expect(threadsOf(notes).map((thread) => thread.notes.map((note) => note.id))).toEqual([["a", "d"], ["c"]]);
   });
 });

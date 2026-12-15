@@ -9,20 +9,19 @@
 
   interface Props {
     place: { kaek: string; lat: null; lng: null } | { kaek: null; lat: number; lng: number };
+    label: string;
     draft: string;
     pending: PreparedPhoto[];
     onview: (photos: PhotoSet, index: number) => void;
     onadded: () => void;
   }
 
-  let { place, draft = $bindable(), pending = $bindable(), onview, onadded }: Props = $props();
+  let { place, label, draft = $bindable(), pending = $bindable(), onview, onadded }: Props = $props();
 
   let pendingUrls = $state.raw<{ photos: string[]; thumbs: string[] }>({ photos: [], thumbs: [] });
   let preparing = $state(false);
   let adding = $state(false);
   let error = $state("");
-
-  const label = $derived(place.kaek ? "Add a note" : "Add note here");
 
   $effect(() => {
     const urls = {

@@ -15,13 +15,16 @@
   interface Props {
     parcel?: Parcel;
     latlng?: { lat: number; lng: number };
-    markerId?: string;
     onclose: () => void;
   }
 
-  let { parcel, latlng, markerId, onclose }: Props = $props();
+  let { parcel, latlng, onclose }: Props = $props();
 
-  const notes = $derived(notesState.notes.filter((note) => (parcel ? note.kaek === parcel.kaek : note.id === markerId)));
+  const notes = $derived(
+    notesState.notes.filter((note) =>
+      parcel ? note.kaek === parcel.kaek : note.kaek === null && note.lat === latlng?.lat && note.lng === latlng?.lng,
+    ),
+  );
   const place = $derived(
     parcel ? { kaek: parcel.kaek, lat: null, lng: null } : latlng ? { kaek: null, lat: latlng.lat, lng: latlng.lng } : null,
   );
@@ -35,11 +38,14 @@
   let notesList = $state<HTMLUListElement>();
   let dialog: HTMLDialogElement;
   let leaving: Animation | null = null;
+  let threadShown = false;
 
   const shown = $derived(editing && !notes.some((note) => note.id === editing?.id) ? [...notes, editing] : notes);
 
   $effect(() => {
-    if (markerId && shown.length === 0) close();
+    if (parcel) return;
+    if (shown.length) threadShown = true;
+    else if (threadShown) close();
   });
 
   $effect(() => {
@@ -66,7 +72,6 @@
   }
 
   async function added() {
-    if (!parcel) return close();
     await tick();
     notesList?.lastElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
@@ -76,7 +81,7 @@
   bind:this={dialog}
   {@attach modal(dismiss)}
   {@attach bottomSheet({ peek: () => 0, isOpen: () => true, setOpen: (open, velocity) => open || dismiss(velocity) })}
-  aria-label={parcel ? `ΚΑΕΚ ${parcel.kaek}` : "Note"}
+  aria-label={parcel ? `ΚΑΕΚ ${parcel.kaek}` : "Notes"}
 >
   <div class="grip"></div>
   <button type="button" class="btn btn-quiet close" aria-label="Close" onclick={() => close()}><Icon path={CLOSE} size={18} /></button>
@@ -94,7 +99,14 @@
     {/if}
 
     {#if place}
-      <NoteComposer {place} bind:draft bind:pending onview={view} onadded={added} />
+      <NoteComposer
+        {place}
+        label={parcel || shown.length ? "Add a note" : "Add note here"}
+        bind:draft
+        bind:pending
+        onview={view}
+        onadded={added}
+      />
     {/if}
   </div>
   {#if viewing}

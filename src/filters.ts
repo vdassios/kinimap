@@ -46,3 +46,21 @@ export function passes(parcel: Parcel, filters: ParcelFilters, activity: ParcelA
     (!filters.recent || activity.recent.has(parcel.kaek))
   );
 }
+
+export interface Thread<T> {
+  lat: number;
+  lng: number;
+  notes: T[];
+}
+
+/** Groups the notes dropped on the map into threads, one for each exact spot, in the order the threads started. */
+export function threadsOf<T extends { lat: number | null; lng: number | null }>(notes: T[]): Thread<T>[] {
+  const threads = new Map<string, Thread<T>>();
+  for (const note of notes) {
+    if (note.lat === null || note.lng === null) continue;
+    const key = `${note.lat},${note.lng}`;
+    if (!threads.has(key)) threads.set(key, { lat: note.lat, lng: note.lng, notes: [] });
+    threads.get(key)!.notes.push(note);
+  }
+  return [...threads.values()];
+}

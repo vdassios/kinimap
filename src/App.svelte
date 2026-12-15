@@ -146,8 +146,8 @@
     };
 
     instance.on("click", ({ point, lngLat: { lat, lng } }) => {
-      const marker = markers.at(point);
-      if (marker) return openPopup({ markerId: marker.id }, marker);
+      const thread = markers.at(point);
+      if (thread) return openPopup({ latlng: thread }, thread);
       const parcel = layers.at(point);
       openPopup(parcel ? { parcel, latlng: { lat, lng } } : { latlng: { lat, lng } }, { lat, lng });
     });
