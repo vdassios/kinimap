@@ -133,7 +133,7 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    max-height: calc(100dvh - 32px);
+    max-height: calc(var(--visible-height, 100dvh) - 32px);
     padding: 16px;
     overflow: hidden;
     overscroll-behavior: contain;
