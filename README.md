@@ -151,6 +151,30 @@ To fix the formatting, run:
 pnpm format
 ```
 
+### Test on phone emulators
+
+Check each change on an Android emulator and an iOS simulator as well as a desktop browser. Both reach the dev server on your Mac.
+
+1. On Android, start the emulator with software rendering, because the map stays blank on the emulator's default GPU mode:
+
+   ```
+   emulator -avd <avd name> -gpu swiftshader_indirect
+   ```
+
+2. Forward the emulator's port 5173 to the dev server:
+
+   ```
+   adb reverse tcp:5173 tcp:5173
+   ```
+
+3. Open the map's link, with `localhost:5173` as the host, in Chrome on the emulator.
+
+4. On iOS, boot a simulator and open the map's link in its Safari. The simulator shares your Mac's network, so `127.0.0.1:5173` works as it is:
+
+   ```
+   xcrun simctl openurl booted "http://127.0.0.1:5173/#<map id>"
+   ```
+
 ### How the API stays consistent
 
 Each map counts its note and verdict changes in `maps.next_seq`. Every note create, edit, and delete, and every verdict save, takes the next number and writes the row in one D1 batch. The changes on a map then get increasing `seq` values in commit order, so a client that asks for changes `since` a number never misses one. A cleared verdict stays as a row with no verdict, so a sync passes the clear on like any other change.
