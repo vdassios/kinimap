@@ -132,9 +132,9 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
     max-height: calc(var(--visible-height, 100dvh) - 32px);
-    padding: 16px;
+    padding: 8px 14px 14px;
     overflow: hidden;
     overscroll-behavior: contain;
     font-size: 13px;
@@ -144,14 +144,15 @@
     margin: 0;
   }
   .pin {
-    padding-top: 48px;
+    padding-top: 40px;
   }
   .close {
     position: absolute;
     z-index: 1;
-    top: 10px;
-    right: 10px;
+    top: 6px;
+    right: 6px;
     width: 32px;
+    min-height: 32px;
     padding: 0;
   }
   .grip {
@@ -191,7 +192,16 @@
       border-radius: 16px 16px 0 0;
     }
     .popup:not(.pin) {
-      padding-top: 24px;
+      padding-top: 16px;
+    }
+    .pin {
+      padding-top: 44px;
+    }
+    .close {
+      top: 4px;
+      right: 4px;
+      width: 40px;
+      min-height: 40px;
     }
     .grip {
       position: absolute;
@@ -200,7 +210,7 @@
       right: 0;
       left: 0;
       display: block;
-      height: 24px;
+      height: 16px;
     }
     .grip::before {
       content: "";

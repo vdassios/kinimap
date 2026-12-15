@@ -51,28 +51,21 @@
 
 <header>
   <span class="eyebrow">ΚΑΕΚ</span>
-  <div class="title">
-    <button type="button" class="kaek mono" onclick={copyKaek} aria-label="Copy KAEK {parcel.kaek}">
-      {parcel.kaek}
-      {#if copied}
-        <span class="copied"><Icon path={CHECK} size={13} stroke={2.25} /> Copied</span>
-      {:else}
-        <span class="copy"><Icon path={COPY} size={13} stroke={2.25} /></span>
-      {/if}
-    </button>
-    <div class="links">
-      {#each links as link (link.label)}
-        <a
-          class="pill"
-          href={latlng && link.href(latlng)}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={link.title}
-          onclick={link.onclick}>{link.label} ↗</a
-        >
-      {/each}
-    </div>
+  <div class="links">
+    {#each links as link (link.label)}
+      <a class="pill" href={latlng && link.href(latlng)} target="_blank" rel="noopener noreferrer" title={link.title} onclick={link.onclick}
+        >{link.label} ↗</a
+      >
+    {/each}
   </div>
+  <button type="button" class="kaek mono" onclick={copyKaek} aria-label="Copy KAEK {parcel.kaek}">
+    {parcel.kaek}
+    {#if copied}
+      <span class="copied"><Icon path={CHECK} size={13} stroke={2.25} /> Copied</span>
+    {:else}
+      <span class="copy"><Icon path={COPY} size={13} stroke={2.25} /></span>
+    {/if}
+  </button>
 </header>
 
 <dl class="metrics">
@@ -126,7 +119,10 @@
 
 <style>
   header {
-    padding-right: 28px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    padding-right: 36px;
   }
   .eyebrow,
   dt,
@@ -138,14 +134,9 @@
     font-weight: 600;
     letter-spacing: 0.02em;
   }
-  .title {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
   .kaek {
+    grid-column: 1 / -1;
+    justify-self: start;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -201,7 +192,7 @@
     border-top: 1px solid var(--border);
   }
   .metrics div {
-    padding: 8px 0;
+    padding: 6px 0;
     border-bottom: 1px solid var(--border);
   }
   .metrics .wide {
@@ -212,9 +203,6 @@
     font-size: 13px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
-  }
-  .neighbours h3 {
-    margin-bottom: 6px;
   }
   .chips {
     display: flex;

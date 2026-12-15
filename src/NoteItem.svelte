@@ -140,15 +140,14 @@
 <style>
   li {
     position: relative;
-    padding: 10px 0 8px 18px;
-    border-top: 1px solid var(--border);
+    padding: 8px 0 8px 18px;
   }
-  li:last-child {
-    border-bottom: 1px solid var(--border);
+  li:not(:first-child) {
+    border-top: 1px solid var(--border);
   }
   .dot {
     position: absolute;
-    top: 14px;
+    top: 12px;
     left: 0;
     width: 10px;
     height: 10px;
@@ -177,8 +176,10 @@
     overflow-wrap: anywhere;
   }
   .actions {
-    margin-left: auto;
-    margin-right: -8px;
+    margin: -8px -8px -8px auto;
+  }
+  .actions .btn {
+    min-height: 32px;
   }
   .confirm {
     padding: 4px 4px 4px 10px;
@@ -207,5 +208,13 @@
     border-left: 3px solid var(--border-strong);
     background: var(--surface-subtle);
     white-space: pre-wrap;
+  }
+  @media (max-width: 639px) {
+    .actions {
+      margin-block: -12px -8px;
+    }
+    .actions .btn {
+      min-height: 40px;
+    }
   }
 </style>

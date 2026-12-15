@@ -95,7 +95,7 @@
       {/each}
     </div>
   {/if}
-  <textarea class="field" bind:value={draft} rows="3" placeholder={label} aria-label={label}></textarea>
+  <textarea class="field" bind:value={draft} rows="2" placeholder={label} aria-label={label}></textarea>
   <div class="row">
     {@render photoPicker("Attach photos", IMAGE)}
     {@render photoPicker("Take a photo", CAMERA, "environment")}
@@ -118,6 +118,8 @@
   }
   .picker {
     position: relative;
+    min-width: 32px;
+    min-height: 32px;
   }
   .picker:has(input:disabled) {
     opacity: 0.45;
@@ -146,6 +148,11 @@
   @media (max-width: 639px) {
     .take {
       display: inline-flex;
+    }
+    .row .btn {
+      min-width: 40px;
+      min-height: 40px;
+      margin-block: -4px;
     }
   }
 </style>
