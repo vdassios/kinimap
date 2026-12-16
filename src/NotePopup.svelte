@@ -79,7 +79,9 @@
 
 <dialog
   bind:this={dialog}
+  tabindex="-1"
   {@attach modal(dismiss)}
+  {@attach (node) => node.focus()}
   {@attach bottomSheet({ peek: () => 0, isOpen: () => true, setOpen: (open, velocity) => open || dismiss(velocity) })}
   aria-label={parcel ? `ΚΑΕΚ ${parcel.kaek}` : "Notes"}
 >
@@ -124,6 +126,7 @@
     background: transparent;
     color: inherit;
     overflow: visible;
+    outline: none;
   }
   dialog::backdrop {
     background: rgba(20, 23, 26, 0.35);
