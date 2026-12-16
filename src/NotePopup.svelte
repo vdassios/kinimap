@@ -140,6 +140,7 @@
     padding: 8px 14px 14px;
     overflow: hidden;
     overscroll-behavior: contain;
+    scroll-padding-bottom: 54px;
     font-size: 13px;
     line-height: 1.45;
   }
