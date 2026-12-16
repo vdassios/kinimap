@@ -1,6 +1,7 @@
 <script lang="ts">
   import { deleteNote, notesState, photoUrl, saveNote, type Note, type Outcome } from "./notes.svelte";
   import type { PhotoSet } from "./photo";
+  import { linkify } from "./linkify";
   import SavedPhoto from "./SavedPhoto.svelte";
   import { colourOf, visitorId } from "./visitor";
 
@@ -102,7 +103,13 @@
       <p class="notice">Someone else changed this note, so it was not deleted. Delete again if you still want to.</p>
     {/if}
     {#if note.text}
-      <p class="text">{note.text}</p>
+      <p class="text">
+        {#each linkify(note.text) as segment, index (index)}{#if segment.href}<a
+              href={segment.href}
+              target="_blank"
+              rel="noopener noreferrer">{segment.text}</a
+            >{:else}{segment.text}{/if}{/each}
+      </p>
     {/if}
     {#if confirming}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -157,6 +164,9 @@
   .text {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  .text a {
+    color: var(--accent);
   }
   .meta,
   .confirm,
