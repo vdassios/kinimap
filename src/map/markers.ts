@@ -1,12 +1,14 @@
-import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, PointLike } from "maplibre-gl";
+import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, Point, PointLike } from "maplibre-gl";
 import { threadsOf, type ParcelFilters, type Thread } from "../filters";
 import { changedSinceLastVisit, type Note } from "../notes.svelte";
 import { colourOf } from "../visitor";
 
 const STROKE = 2.5;
 const STACKED: ExpressionSpecification = [">", ["get", "count"], 1];
+const TOUCH_REACH_PX = 22;
+const coarsePointer = matchMedia("(pointer: coarse)");
 
-/** Adds a layer with a pin for each thread of dropped notes; `draw` redraws it for the given notes and filters, and `at` finds the thread of the pin at a point on the screen. */
+/** Adds a layer with a pin for each thread of dropped notes; `draw` redraws it for the given notes and filters, and `at` finds the thread of the pin at a point on the screen, or on a touch screen the nearest pin within a fingertip of it. */
 export function markerLayer(map: MapLibreMap) {
   let hoveredId: string | null = null;
   let drawn = new Map<string, Thread<Note>>();
@@ -73,9 +75,22 @@ export function markerLayer(map: MapLibreMap) {
       map.getSource<GeoJSONSource>("markers")!.setData({ type: "FeatureCollection", features });
     },
 
-    at(point: PointLike): Thread<Note> | undefined {
-      const [feature] = map.queryRenderedFeatures(point, { layers: ["markers"] });
-      return feature && drawn.get(String(feature.id));
+    at(point: Point): Thread<Note> | undefined {
+      const [hit] = map.queryRenderedFeatures(point, { layers: ["markers"] });
+      if (hit) return drawn.get(String(hit.id));
+      if (!coarsePointer.matches) return undefined;
+      const box: [PointLike, PointLike] = [
+        [point.x - TOUCH_REACH_PX, point.y - TOUCH_REACH_PX],
+        [point.x + TOUCH_REACH_PX, point.y + TOUCH_REACH_PX],
+      ];
+      let nearest: Thread<Note> | undefined;
+      let nearestDistance = TOUCH_REACH_PX;
+      for (const feature of map.queryRenderedFeatures(box, { layers: ["markers"] })) {
+        const thread = drawn.get(String(feature.id))!;
+        const distance = map.project(thread).dist(point);
+        if (distance <= nearestDistance) [nearest, nearestDistance] = [thread, distance];
+      }
+      return nearest;
     },
   };
 }
