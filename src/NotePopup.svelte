@@ -7,6 +7,7 @@
   import { modal } from "./modal";
   import NoteComposer from "./NoteComposer.svelte";
   import NoteItem from "./NoteItem.svelte";
+  import type { LngLat } from "./geo";
   import { notesState, type Note } from "./notes.svelte";
   import ParcelDetails from "./ParcelDetails.svelte";
   import type { PhotoSet, PreparedPhoto } from "./photo";
@@ -15,10 +16,11 @@
   interface Props {
     parcel?: Parcel;
     latlng?: { lat: number; lng: number };
+    streets: () => LngLat[][];
     onclose: () => void;
   }
 
-  let { parcel, latlng, onclose }: Props = $props();
+  let { parcel, latlng, streets, onclose }: Props = $props();
 
   const notes = $derived(
     notesState.notes.filter((note) =>
@@ -89,7 +91,7 @@
   <button type="button" class="btn btn-quiet close" aria-label="Close" onclick={() => close()}><Icon path={CLOSE} size={18} /></button>
   <div class="popup card" class:pin={!parcel} {@attach scrollWhenFull}>
     {#if parcel}
-      <ParcelDetails {parcel} {latlng} />
+      <ParcelDetails {parcel} {latlng} {streets} />
     {/if}
 
     {#if shown.length}

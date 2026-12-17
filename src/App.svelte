@@ -17,6 +17,7 @@
   import { locator, type LocateMode } from "./map/locate";
   import { markerLayer } from "./map/markers";
   import { parcelLayers } from "./map/parcels";
+  import { streetLines } from "./map/streets";
   import NamePrompt from "./NamePrompt.svelte";
   import NotePopup from "./NotePopup.svelte";
   import { notesState, OUTDATED, parcelActivity, startSync, verdictOf, type Verdict } from "./notes.svelte";
@@ -35,7 +36,7 @@
   let basemap = $state<Basemap>("map");
   let parcels = $state.raw<Parcel[]>([]);
   let loadFailed = $state(false);
-  let activePopup = $state.raw<Omit<ComponentProps<typeof NotePopup>, "onclose"> | null>(null);
+  let activePopup = $state.raw<Omit<ComponentProps<typeof NotePopup>, "streets" | "onclose"> | null>(null);
   const popupOpen = $derived(activePopup !== null);
   const selectedKaek = $derived(activePopup?.parcel?.kaek ?? null);
   let foundAt = $state.raw<LatLng | null>(null);
@@ -185,7 +186,7 @@
   <Legend {parcels} {basemap} bind:open={legendOpen} bind:hidden={hiddenVerdicts} bind:filters />
 
   {#if activePopup}
-    <NotePopup {...activePopup} onclose={() => (activePopup = null)} />
+    <NotePopup {...activePopup} streets={() => (map ? streetLines(map) : [])} onclose={() => (activePopup = null)} />
   {/if}
 
   {#if notesState.createdDeletionToken}

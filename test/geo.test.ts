@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { circleRing, webMercator, type LngLat } from "../src/geo";
+import { circleRing, viewpointFacing, webMercator, type LngLat } from "../src/geo";
 
 function haversineM([lng1, lat1]: LngLat, [lng2, lat2]: LngLat) {
   const radians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -19,4 +19,30 @@ it("draws the accuracy circle as a closed ring at the given radius in metres", (
   const ring = circleRing(centre, 120);
   expect(ring.at(-1)).toEqual(ring[0]);
   for (const point of ring) expect(haversineM(centre, point)).toBeCloseTo(120, 3);
+});
+
+it("stands on the nearest street within reach and faces the target", () => {
+  const target = { lat: 37.9838, lng: 23.7275 };
+  const metre = 1 / 111195;
+  const southStreet: LngLat[] = [
+    [23.7265, target.lat - 20 * metre],
+    [23.7285, target.lat - 20 * metre],
+  ];
+  const eastStreet: LngLat[] = [
+    [target.lng + 40 * metre, 37.9828],
+    [target.lng + 40 * metre, 37.9848],
+  ];
+  const view = viewpointFacing(target, [eastStreet, southStreet], 100)!;
+  expect(haversineM([view.lng, view.lat], [target.lng, target.lat - 20 * metre])).toBeLessThan(0.1);
+  expect(view.heading).toBeCloseTo(0, 3);
+  expect(viewpointFacing(target, [eastStreet], 100)!.heading).toBeCloseTo(270, 1);
+});
+
+it("finds no viewpoint when every street is out of reach", () => {
+  const target = { lat: 37.9838, lng: 23.7275 };
+  const farStreet: LngLat[] = [
+    [23.7265, 37.9858],
+    [23.7285, 37.9858],
+  ];
+  expect(viewpointFacing(target, [farStreet], 100)).toBeNull();
 });

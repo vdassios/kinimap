@@ -1,15 +1,20 @@
 <script lang="ts" module>
   import type { Parcel } from "../shared/parcel";
   import { VERDICTS, type Verdict } from "../shared/protocol";
-  import { webMercator } from "./geo";
+  import { viewpointFacing, webMercator, type LngLat } from "./geo";
+
+  const STREET_REACH_M = 100;
 
   function ktimatologioLink(latlng: { lat: number; lng: number }) {
     const { x, y } = webMercator(latlng);
     return `https://maps.ktimatologio.gr/?locale=el#widget_6=center:${x.toFixed(2)}%2C${y.toFixed(2)}%2C102100,level:20`;
   }
 
-  function streetViewLink({ lat, lng }: { lat: number; lng: number }) {
-    return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+  function streetViewLink(target: { lat: number; lng: number }, streets: LngLat[][]) {
+    const view = viewpointFacing(target, streets, STREET_REACH_M);
+    const { lat, lng } = view ?? target;
+    const heading = view ? `&heading=${Math.round(view.heading)}` : "";
+    return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat.toFixed(7)},${lng.toFixed(7)}${heading}`;
   }
 </script>
 
@@ -20,10 +25,23 @@
   import { copyText } from "./storage";
   import { VERDICT_BUTTON_COLOURS } from "./theme";
 
-  let { parcel, latlng }: { parcel: Parcel; latlng?: { lat: number; lng: number } } = $props();
+  interface Props {
+    parcel: Parcel;
+    latlng?: { lat: number; lng: number };
+    streets: () => LngLat[][];
+  }
+
+  let { parcel, latlng, streets }: Props = $props();
 
   let copied = $state(false);
   let error = $state("");
+  let loadedStreets = $state.raw<LngLat[][]>([]);
+
+  function loadStreets() {
+    loadedStreets = streets();
+  }
+
+  $effect(loadStreets);
 
   const current = $derived(verdictOf(parcel));
 
@@ -34,7 +52,11 @@
       title: "Opens the Ktimatologio map on this parcel and copies its KAEK",
       onclick: copyKaek,
     },
-    { label: "Street View", href: streetViewLink, title: "Opens Google Street View at the panorama nearest this parcel" },
+    {
+      label: "Street View",
+      href: (target: { lat: number; lng: number }) => streetViewLink(target, loadedStreets),
+      title: "Opens Google Street View on the street nearest this parcel, facing it",
+    },
   ]);
 
   async function copyKaek() {
@@ -53,8 +75,15 @@
   <span class="eyebrow">ΚΑΕΚ</span>
   <div class="links">
     {#each links as link (link.label)}
-      <a class="pill" href={latlng && link.href(latlng)} target="_blank" rel="noopener noreferrer" title={link.title} onclick={link.onclick}
-        >{link.label} ↗</a
+      <a
+        class="pill"
+        href={latlng && link.href(latlng)}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={link.title}
+        onpointerdown={loadStreets}
+        onfocus={loadStreets}
+        onclick={link.onclick}>{link.label} ↗</a
       >
     {/each}
   </div>
