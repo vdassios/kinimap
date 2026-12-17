@@ -3,10 +3,19 @@ import { threadsOf, type ParcelFilters, type Thread } from "../filters";
 import { changedSinceLastVisit, type Note } from "../notes.svelte";
 import { colourOf } from "../visitor";
 
-const STROKE = 2.5;
 const STACKED: ExpressionSpecification = [">", ["get", "count"], 1];
+const HOVERED: ExpressionSpecification = ["boolean", ["feature-state", "hover"], false];
+const FAR_ZOOM = 12;
+const NEAR_ZOOM = 16;
+const COUNT_MIN_ZOOM = 14;
+const FAR_PIN = { single: 4, stacked: 5, stroke: 1.5 };
+const NEAR_PIN = { single: 7, stacked: 10, stroke: 2.5 };
 const TOUCH_REACH_PX = 22;
 const coarsePointer = matchMedia("(pointer: coarse)");
+
+function pinRadius({ single, stacked, stroke }: typeof NEAR_PIN): ExpressionSpecification {
+  return ["+", ["case", STACKED, stacked - stroke / 2, single - stroke / 2], ["case", HOVERED, 2, 0]];
+}
 
 /** Adds a layer with a pin for each thread of dropped notes; `draw` redraws it for the given notes and filters, and `at` finds the thread of the pin at a point on the screen, or on a touch screen the nearest pin within a fingertip of it. */
 export function markerLayer(map: MapLibreMap) {
@@ -18,25 +27,22 @@ export function markerLayer(map: MapLibreMap) {
     type: "circle",
     source: "markers",
     paint: {
-      "circle-radius": [
-        "+",
-        ["case", STACKED, 10 - STROKE / 2, 7 - STROKE / 2],
-        ["case", ["boolean", ["feature-state", "hover"], false], 2, 0],
-      ],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], FAR_ZOOM, pinRadius(FAR_PIN), NEAR_ZOOM, pinRadius(NEAR_PIN)],
       "circle-color": ["get", "colour"],
       "circle-stroke-color": "#ffffff",
-      "circle-stroke-width": STROKE,
+      "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], FAR_ZOOM, FAR_PIN.stroke, NEAR_ZOOM, NEAR_PIN.stroke],
     },
   });
   map.addLayer({
     id: "marker-counts",
     type: "symbol",
     source: "markers",
+    minzoom: COUNT_MIN_ZOOM,
     filter: STACKED,
     layout: {
       "text-field": ["to-string", ["get", "count"]],
       "text-font": ["Noto Sans Bold"],
-      "text-size": 11,
+      "text-size": ["interpolate", ["linear"], ["zoom"], COUNT_MIN_ZOOM, 9, NEAR_ZOOM, 11],
       "text-allow-overlap": true,
       "text-ignore-placement": true,
     },
