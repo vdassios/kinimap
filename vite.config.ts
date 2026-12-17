@@ -6,6 +6,14 @@ export default defineConfig({
   plugins: [svelte(), ...(process.env.VITEST ? [] : [cloudflare({ viteEnvironment: { name: "worker" } })])],
   build: {
     assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
+    chunkSizeWarningLimit: 1200,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: "maplibre", test: /[\\/]node_modules[\\/].*maplibre-gl[\\/]/ }],
+        },
+      },
+    },
   },
   test: {
     passWithNoTests: true,
