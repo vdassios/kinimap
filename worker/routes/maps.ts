@@ -1,16 +1,9 @@
 import type { CreatedMap } from "../../shared/protocol";
 import type { Env } from "../env";
+import { sha256, toHex } from "../hash";
 import { json, text } from "../http";
 import { deleteMapPhotos } from "../photos";
 import { parseJsonBody, parseToken } from "../validation";
-
-function toHex(bytes: ArrayBuffer | Uint8Array): string {
-  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
-async function sha256(value: string): Promise<string> {
-  return toHex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
-}
 
 /** Creates an empty map; its deletion token is returned once and stored only as a hash. */
 export async function createMap(db: D1Database): Promise<Response> {

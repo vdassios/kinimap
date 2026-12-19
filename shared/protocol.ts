@@ -11,7 +11,7 @@ export interface Note {
   photos: number;
 }
 
-export type NoteInput = Pick<Note, "id" | "kaek" | "lat" | "lng" | "text" | "visitor"> & { seq?: number };
+export type NoteInput = Pick<Note, "id" | "kaek" | "lat" | "lng" | "text"> & { seq?: number };
 
 export const PHOTO_MAX_BYTES = 1_000_000;
 export const THUMB_MAX_BYTES = 100_000;
@@ -55,5 +55,8 @@ export const FORM_OVERHEAD_BYTES = 16_384;
 export const MAP_ID_RE = /^[0-9a-f]{32}$/;
 export const KAEK_RE = /^\d{12}$/;
 export const ENTITY_ID_RE = /^[\w-]{1,64}$/;
+export const VISITOR_KEY_RE = /^[0-9a-f]{64}$/;
 
-export const API_VERSION = 9;
+export const NOT_AUTHOR = "Not the note's author";
+
+export const API_VERSION = 10;

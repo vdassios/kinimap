@@ -8,7 +8,7 @@ export const selectVerdictsSince = (db: D1Database, mapId: string, since: number
   db.prepare("SELECT kaek, verdict, updated_at, visitor, seq FROM verdicts WHERE map_id = ? AND seq > ? ORDER BY seq").bind(mapId, since);
 
 /** Sets a parcel's verdict, or clears it with `null`, and records who changed it when; the last save wins. */
-export async function saveVerdict(db: D1Database, mapId: string, kaek: string, request: Request): Promise<Response> {
+export async function saveVerdict(db: D1Database, mapId: string, visitor: string, kaek: string, request: Request): Promise<Response> {
   const input = parseVerdict(kaek, await parseJsonBody(request));
   if (!input) return text("Bad verdict", 400);
   const upsert = db
@@ -19,6 +19,6 @@ export async function saveVerdict(db: D1Database, mapId: string, kaek: string, r
          verdict = excluded.verdict, updated_at = excluded.updated_at, visitor = excluded.visitor, seq = excluded.seq
        RETURNING kaek, verdict, updated_at, visitor, seq`,
     )
-    .bind(mapId, input.kaek, input.verdict, Date.now(), input.visitor);
+    .bind(mapId, input.kaek, input.verdict, Date.now(), visitor);
   return json(await writeWithNextSeq<ParcelVerdict>(db, mapId, upsert));
 }

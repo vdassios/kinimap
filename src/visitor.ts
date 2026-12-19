@@ -3,6 +3,10 @@ import { storageGet, storageSet } from "./storage";
 export const visitorId = storageGet("visitorId") ?? crypto.randomUUID();
 storageSet("visitorId", visitorId);
 
+export const visitorKey =
+  storageGet("visitorKey") ?? Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+storageSet("visitorKey", visitorKey);
+
 export const savedVisitorName = () => storageGet("visitorName");
 export const setSavedVisitorName = (name: string) => storageSet("visitorName", name);
 export const hasBeenAskedName = () => storageGet("nameAsked") !== null;

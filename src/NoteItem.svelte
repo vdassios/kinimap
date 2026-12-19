@@ -41,7 +41,7 @@
 
   async function saveEdit(base: Note) {
     savingEdit = true;
-    const outcome = await saveNote({ ...base, text: editText.trim(), visitor: visitorId, seq: editingSeq });
+    const outcome = await saveNote({ ...base, text: editText.trim(), seq: editingSeq });
     savingEdit = false;
     show(outcome);
     if (outcome.ok) editing = null;
@@ -132,10 +132,12 @@
           <span class="author">{notesState.names[note.visitor]} ·</span>
         {/if}
         <time>{formatTime(note.updated_at)}</time>
-        <span class="actions">
-          <button type="button" class="btn btn-quiet" onclick={startEdit}>Edit</button>
-          <button type="button" class="btn btn-quiet" onclick={() => (confirming = true)}>Delete</button>
-        </span>
+        {#if note.visitor === visitorId}
+          <span class="actions">
+            <button type="button" class="btn btn-quiet" onclick={startEdit}>Edit</button>
+            <button type="button" class="btn btn-quiet" onclick={() => (confirming = true)}>Delete</button>
+          </span>
+        {/if}
       </div>
     {/if}
   {/if}

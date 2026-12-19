@@ -6,12 +6,14 @@ import { deleteNote, getPhoto, saveNote } from "./routes/notes";
 import { sync } from "./routes/sync";
 import { saveVerdict } from "./routes/verdicts";
 import { saveVisitor } from "./routes/visitors";
+import { authorize, parseIdentity, type Identity } from "./visitor";
 
 interface Context {
   request: Request;
   env: Env;
   url: URL;
   mapId: string;
+  identity: Identity;
   params: string[];
 }
 
@@ -28,12 +30,15 @@ const MAP_ID = MAP_ID_RE.source.slice(1, -1);
 const ROUTES: Route[] = [
   { path: /^\/api\/maps$/, mapless: true, methods: { POST: ({ env }) => createMap(env.DB) } },
   { path: /^\/api\/map$/, methods: { DELETE: ({ env, mapId, request }) => deleteMap(env, mapId, request) } },
-  { path: /^\/api\/sync$/, methods: { GET: ({ env, mapId, url }) => sync(env.DB, mapId, url.searchParams.get("since")) } },
+  {
+    path: /^\/api\/sync$/,
+    methods: { GET: ({ env, mapId, identity, url }) => sync(env.DB, mapId, identity, url.searchParams.get("since")) },
+  },
   {
     path: new RegExp(`^/api/notes/(${ID})$`),
     methods: {
-      PUT: ({ env, mapId, params: [id], request }) => saveNote(env, mapId, id, request),
-      DELETE: ({ env, mapId, params: [id], url }) => deleteNote(env, mapId, id, url.searchParams.get("seq")),
+      PUT: ({ env, mapId, identity, params: [id], request }) => saveNote(env, mapId, identity.id, id, request),
+      DELETE: ({ env, mapId, identity, params: [id], url }) => deleteNote(env, mapId, identity.id, id, url.searchParams.get("seq")),
     },
   },
   {
@@ -46,11 +51,13 @@ const ROUTES: Route[] = [
   },
   {
     path: new RegExp(`^/api/verdicts/(${ID})$`),
-    methods: { PUT: ({ env, mapId, params: [kaek], request }) => saveVerdict(env.DB, mapId, kaek, request) },
+    methods: {
+      PUT: ({ env, mapId, identity, params: [kaek], request }) => saveVerdict(env.DB, mapId, identity.id, kaek, request),
+    },
   },
   {
-    path: new RegExp(`^/api/visitors/(${ID})$`),
-    methods: { PUT: ({ env, mapId, params: [id], request }) => saveVisitor(env.DB, mapId, id, request) },
+    path: /^\/api\/visitor$/,
+    methods: { PUT: ({ env, mapId, identity, request }) => saveVisitor(env.DB, mapId, identity.id, request) },
   },
 ];
 
@@ -65,10 +72,14 @@ async function handle(request: Request, env: Env): Promise<Response> {
   if (!route) return text("Not found", 404);
   const handler = route.methods[request.method];
   if (!handler) return methodNotAllowed(Object.keys(route.methods));
-  const mapId = request.headers.get("X-Map-Id") ?? "";
-  if (!route.mapless && !(await mapExists(env.DB, mapId))) return text("No such map", 410);
   const params = route.path.exec(url.pathname)?.slice(1) ?? [];
-  return handler({ request, env, url, mapId, params });
+  if (route.mapless) return handler({ request, env, url, mapId: "", identity: { id: "", keyHash: "" }, params });
+  const mapId = request.headers.get("X-Map-Id") ?? "";
+  if (!(await mapExists(env.DB, mapId))) return text("No such map", 410);
+  const identity = await parseIdentity(request.headers);
+  if (!identity) return text("Bad visitor", 400);
+  if (request.method !== "GET") await authorize(env.DB, mapId, identity);
+  return handler({ request, env, url, mapId, identity, params });
 }
 
 function errorResponse(error: unknown): Response {

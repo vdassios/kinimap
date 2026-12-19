@@ -42,23 +42,34 @@ beforeAll(async () => {
 
 afterAll(() => miniflare.dispose());
 
-const PIN = { lat: 37.97, lng: 23.72, visitor: "v1" };
+const PIN = { lat: 37.97, lng: 23.72 };
 const PHOTO = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1]);
 const OTHER_PHOTO = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 2]);
 const THUMB = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 3]);
 
 type WorkerRequest = Parameters<typeof worker.fetch>[0];
 
+const visitorHeaders = (visitor: string, key = Buffer.from(visitor).toString("hex").padEnd(64, "0")) => ({
+  "X-Visitor-Id": visitor,
+  "X-Visitor-Key": key,
+});
+
 const send = (mapId: string, path: string, init: RequestInit = {}, workerEnv = env) =>
   worker.fetch(
     new Request(`http://x/api/${path}`, {
       ...init,
-      headers: { "X-Api-Version": String(API_VERSION), "X-Map-Id": mapId, ...(init.headers as Record<string, string>) },
+      headers: {
+        "X-Api-Version": String(API_VERSION),
+        "X-Map-Id": mapId,
+        ...visitorHeaders("v1"),
+        ...(init.headers as Record<string, string>),
+      },
     }) as WorkerRequest,
     workerEnv,
   );
 
-const put = (mapId: string, path: string, body: unknown) => send(mapId, path, { method: "PUT", body: JSON.stringify(body) });
+const put = (mapId: string, path: string, body: unknown, headers = {}) =>
+  send(mapId, path, { method: "PUT", body: JSON.stringify(body), headers });
 
 function putPhotos(mapId: string, noteId: string, photos: Uint8Array[], thumbs = photos.map(() => THUMB)) {
   const form = new FormData();
@@ -140,8 +151,8 @@ describe("maps", () => {
     const map = await newMap();
     await newNote(map.id, "n1");
     expect((await putPhotos(map.id, "p1", [PHOTO])).status).toBe(200);
-    await put(map.id, "verdicts/050097669011", { verdict: "yes", visitor: "v1" });
-    await put(map.id, "visitors/v1", { name: "Ann" });
+    await put(map.id, "verdicts/050097669011", { verdict: "yes" });
+    await put(map.id, "visitor", { name: "Ann" });
 
     const wrong = await send(map.id, "map", { method: "DELETE", body: JSON.stringify({ token: "nope" }) });
     expect(wrong.status).toBe(403);
@@ -150,7 +161,7 @@ describe("maps", () => {
     const right = await send(map.id, "map", { method: "DELETE", body: JSON.stringify({ token: map.token }) });
     expect(right.status).toBe(200);
     expect((await send(map.id, "sync")).status).toBe(410);
-    for (const table of ["notes", "verdicts", "visitors"]) {
+    for (const table of ["notes", "verdicts", "visitors", "visitor_keys"]) {
       const rows = await env.DB.prepare(`SELECT count(*) AS n FROM ${table} WHERE map_id = ?`).bind(map.id).first("n");
       expect(rows, table).toBe(0);
     }
@@ -163,9 +174,9 @@ describe("isolation between maps", () => {
     const [a, b] = await Promise.all([newMap(), newMap()]);
     await newNote(a.id, "n1", "on a");
     await newNote(b.id, "n1", "on b");
-    await put(a.id, "verdicts/050097669011", { verdict: "yes", visitor: "v1" });
-    await put(a.id, "visitors/v1", { name: "Ann" });
-    await put(b.id, "visitors/v1", { name: "Bob" });
+    await put(a.id, "verdicts/050097669011", { verdict: "yes" });
+    await put(a.id, "visitor", { name: "Ann" });
+    await put(b.id, "visitor", { name: "Bob" });
 
     const [syncA, syncB] = await Promise.all([sync(a.id), sync(b.id)]);
     expect(syncA.notes.map(({ id, text }) => ({ id, text }))).toEqual([{ id: "n1", text: "on a" }]);
@@ -181,13 +192,39 @@ describe("isolation between maps", () => {
 describe("visitor names", () => {
   it("refuses a name another visitor on the map uses, ignoring case, but lets its owner save it again", async () => {
     const [a, b] = await Promise.all([newMap(), newMap()]);
-    expect((await put(a.id, "visitors/v1", { name: "Ann" })).status).toBe(200);
+    expect((await put(a.id, "visitor", { name: "Ann" })).status).toBe(200);
 
-    const taken = await put(a.id, "visitors/v2", { name: " ann " });
+    const taken = await put(a.id, "visitor", { name: " ann " }, visitorHeaders("v2"));
     expect(taken.status).toBe(422);
-    expect((await put(a.id, "visitors/v1", { name: "ANN" })).status).toBe(200);
-    expect((await put(b.id, "visitors/v2", { name: "Ann" })).status).toBe(200);
+    expect((await put(a.id, "visitor", { name: "ANN" })).status).toBe(200);
+    expect((await put(b.id, "visitor", { name: "Ann" }, visitorHeaders("v2"))).status).toBe(200);
     expect((await sync(a.id)).visitors).toEqual([{ id: "v1", name: "ANN" }]);
+  });
+});
+
+describe("note authors", () => {
+  it("lets only a note's author edit or delete it, taking the author from the headers, not the body", async () => {
+    const { id: mapId } = await newMap();
+    const note: Note = await (await put(mapId, "notes/n1", { ...PIN, text: "mine", visitor: "v2" })).json();
+    expect(note.visitor).toBe("v1");
+
+    const asV2 = visitorHeaders("v2");
+    expect((await put(mapId, "notes/n1", { ...PIN, text: "theirs", seq: note.seq }, asV2)).status).toBe(403);
+    expect((await send(mapId, `notes/n1?seq=${note.seq}`, { method: "DELETE", headers: asV2 })).status).toBe(403);
+    expect((await sync(mapId)).notes.map(({ text }) => text)).toEqual(["mine"]);
+
+    const edited = await put(mapId, "notes/n1", { ...PIN, text: "still mine", seq: note.seq });
+    expect(await edited.json()).toMatchObject({ text: "still mine", visitor: "v1" });
+  });
+
+  it("refuses changes under a visitor id from a key other than the one it first synced with", async () => {
+    const { id: mapId } = await newMap();
+    await sync(mapId);
+
+    const impostor = visitorHeaders("v1", "f".repeat(64));
+    expect((await put(mapId, "verdicts/050097669011", { verdict: "yes" }, impostor)).status).toBe(401);
+    expect((await sync(mapId)).verdicts).toEqual([]);
+    expect((await send(mapId, "sync", { headers: { "X-Visitor-Key": "short" } })).status).toBe(400);
   });
 });
 
@@ -352,7 +389,7 @@ describe("request bounds", () => {
 
   it("answers 413 for an oversized JSON body", async () => {
     const { id: mapId } = await newMap();
-    expect((await send(mapId, "visitors/v1", { method: "PUT", body: oversized })).status).toBe(413);
+    expect((await send(mapId, "visitor", { method: "PUT", body: oversized })).status).toBe(413);
   });
 
   it("answers 413 for an oversized body streamed without a Content-Length", async () => {
@@ -364,16 +401,15 @@ describe("request bounds", () => {
         controller.close();
       },
     });
-    const response = await send(mapId, "visitors/v1", { method: "PUT", body, duplex: "half" } as RequestInit);
+    const response = await send(mapId, "visitor", { method: "PUT", body, duplex: "half" } as RequestInit);
     expect(response.status).toBe(413);
   });
 
   it.each([
     ["text that is too long", { ...PIN, text: "a".repeat(NOTE_TEXT_MAX_LENGTH + 1) }],
-    ["a kaek that is not 12 digits", { kaek: "12345", visitor: "v1", text: "x" }],
+    ["a kaek that is not 12 digits", { kaek: "12345", text: "x" }],
     ["a latitude out of range", { ...PIN, lat: 90.1, text: "x" }],
     ["a longitude out of range", { ...PIN, lng: -180.1, text: "x" }],
-    ["an invalid visitor id", { ...PIN, visitor: "v 1", text: "x" }],
   ])("rejects a note with %s", async (_, note) => {
     const { id: mapId } = await newMap();
     expect((await put(mapId, "notes/n1", note)).status).toBe(400);
@@ -400,10 +436,10 @@ describe("sync", () => {
 
   it("returns only the verdicts set or cleared after a seq, in the same order as notes", async () => {
     const { id: mapId } = await newMap();
-    await put(mapId, "verdicts/050097669011", { verdict: "yes", visitor: "v1" });
+    await put(mapId, "verdicts/050097669011", { verdict: "yes" });
     const note = await newNote(mapId, "a");
-    await put(mapId, "verdicts/050097669012", { verdict: "no", visitor: "v1" });
-    await put(mapId, "verdicts/050097669011", { verdict: null, visitor: "v2" });
+    await put(mapId, "verdicts/050097669012", { verdict: "no" });
+    await put(mapId, "verdicts/050097669011", { verdict: null }, visitorHeaders("v2"));
 
     const changes = await sync(mapId, note.seq);
     expect(changes.notes).toEqual([]);

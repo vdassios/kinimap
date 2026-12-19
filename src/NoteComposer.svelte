@@ -5,7 +5,6 @@
   import { saveNote } from "./notes.svelte";
   import Photo from "./Photo.svelte";
   import { preparePhoto, type PhotoSet, type PreparedPhoto } from "./photo";
-  import { visitorId } from "./visitor";
 
   interface Props {
     place: { kaek: string; lat: null; lng: null } | { kaek: null; lat: number; lng: number };
@@ -55,7 +54,7 @@
 
   async function add() {
     adding = true;
-    const outcome = await saveNote({ id: crypto.randomUUID(), ...place, text: draft.trim(), visitor: visitorId }, pending);
+    const outcome = await saveNote({ id: crypto.randomUUID(), ...place, text: draft.trim() }, pending);
     adding = false;
     if (!outcome.ok) {
       error = outcome.current ? "Couldn't add the note. Add it again." : outcome.error;

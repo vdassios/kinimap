@@ -1,5 +1,4 @@
 import {
-  ENTITY_ID_RE,
   FORM_OVERHEAD_BYTES,
   JSON_BODY_MAX_BYTES,
   KAEK_RE,
@@ -23,7 +22,6 @@ const FORM_MAX_BYTES = PHOTOS_PER_NOTE * (PHOTO_MAX_BYTES + THUMB_MAX_BYTES) + F
 const TOKEN_MAX_LENGTH = 128;
 
 const isFields = (value: unknown): value is Fields => typeof value === "object" && value !== null && !Array.isArray(value);
-const isEntityId = (value: unknown): value is string => typeof value === "string" && ENTITY_ID_RE.test(value);
 const isKaek = (value: unknown): value is string => typeof value === "string" && KAEK_RE.test(value);
 const isSeq = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 1;
 const isCoordinate = (value: unknown, limit: number): value is number =>
@@ -76,13 +74,13 @@ function parsePlace({ kaek = null, lat = null, lng = null }: Fields): Place | nu
 
 /** Reads a note; a new one needs text or photos, and an edit, which has a `seq`, leaves the photos alone. */
 function parseNote(id: string, fields: Fields | null, photoCount: number): NoteInput | null {
-  if (!fields || !isEntityId(fields.visitor)) return null;
+  if (!fields) return null;
   const text = trimmedWithin(fields.text, 0, NOTE_TEXT_MAX_LENGTH);
   const { seq } = fields;
   if (text === null || (seq !== undefined && !isSeq(seq))) return null;
   if (seq === undefined ? !text && !photoCount : photoCount) return null;
   const place = parsePlace(fields);
-  return place && { id, ...place, text, visitor: fields.visitor, seq: seq as number | undefined };
+  return place && { id, ...place, text, seq: seq as number | undefined };
 }
 
 interface NoteBody {
@@ -120,11 +118,11 @@ export async function parseNoteRequest(request: Request, id: string): Promise<No
   return note && { note, photos: body.photos, thumbs: body.thumbs };
 }
 
-export function parseVerdict(kaek: string, fields: Fields | null): Pick<ParcelVerdict, "kaek" | "verdict" | "visitor"> | null {
-  const { verdict = undefined, visitor = undefined } = fields ?? {};
-  if (!isKaek(kaek) || !isEntityId(visitor)) return null;
+export function parseVerdict(kaek: string, fields: Fields | null): Pick<ParcelVerdict, "kaek" | "verdict"> | null {
+  const { verdict = undefined } = fields ?? {};
+  if (!isKaek(kaek)) return null;
   if (verdict !== null && !VERDICTS.includes(verdict as never)) return null;
-  return { kaek, verdict: verdict as ParcelVerdict["verdict"], visitor };
+  return { kaek, verdict: verdict as ParcelVerdict["verdict"] };
 }
 
 export const parseName = (fields: Fields | null) => trimmedWithin(fields?.name, 1, NAME_MAX_LENGTH);

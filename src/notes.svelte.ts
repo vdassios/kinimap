@@ -1,6 +1,7 @@
 import { isRecent, type ParcelActivity } from "./filters";
 import {
   API_VERSION,
+  NOT_AUTHOR,
   PHOTOS_PER_MAP,
   type CreatedMap,
   type Note,
@@ -12,7 +13,7 @@ import {
 } from "../shared/protocol";
 import type { PreparedPhoto } from "./photo";
 import { storageGet, storageSet } from "./storage";
-import { savedVisitorName, visitorId } from "./visitor";
+import { savedVisitorName, visitorId, visitorKey } from "./visitor";
 
 export type { Note, Verdict };
 
@@ -96,7 +97,12 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   const mapId = notesState.mapId;
   const response = await fetch(`/api${path}`, {
     ...init,
-    headers: { "X-Map-Id": mapId ?? "", "X-Api-Version": String(API_VERSION) },
+    headers: {
+      "X-Map-Id": mapId ?? "",
+      "X-Api-Version": String(API_VERSION),
+      "X-Visitor-Id": visitorId,
+      "X-Visitor-Key": visitorKey,
+    },
   });
   if (notesState.mapId !== mapId) throw new Error("You opened another map before the server answered.");
   if (response.status === 426) {
@@ -108,7 +114,13 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
     notesState.missing = true;
     throw new Error("No map at this link.");
   }
-  if (response.status === 403) throw new Error("That token doesn't match this map.");
+  if (response.status === 401)
+    throw new Error("Another browser already uses your visitor id on this map, so it refuses changes from this one.");
+  if (response.status === 403) {
+    throw new Error(
+      (await response.text()) === NOT_AUTHOR ? "Only the note's author can change it." : "That token doesn't match this map.",
+    );
+  }
   if (response.status === 422) throw new Error("Someone on this map already uses that name. Pick another.");
   if (response.status === 409) throw new Conflict(await response.json());
   if (response.status === 507) throw new Error(`This map holds its limit of ${PHOTOS_PER_MAP} photos. Delete some to add more.`);
@@ -253,14 +265,12 @@ export const deleteNote = (note: Note) =>
 
 export const saveVerdict = (kaek: string, verdict: Verdict | null) =>
   attempt(async () => {
-    applyVerdicts([
-      await call<ParcelVerdict>(`/verdicts/${kaek}`, { method: "PUT", body: JSON.stringify({ verdict, visitor: visitorId }) }),
-    ]);
+    applyVerdicts([await call<ParcelVerdict>(`/verdicts/${kaek}`, { method: "PUT", body: JSON.stringify({ verdict }) })]);
   });
 
 export const saveName = (name: string) =>
   attempt(async () => {
-    applyNames([await call<Visitor>(`/visitors/${visitorId}`, { method: "PUT", body: JSON.stringify({ name }) })]);
+    applyNames([await call<Visitor>("/visitor", { method: "PUT", body: JSON.stringify({ name }) })]);
   });
 
 export const createMap = () =>

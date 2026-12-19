@@ -1,4 +1,4 @@
-import { PHOTOS_PER_MAP, type Note, type NoteInput } from "../../shared/protocol";
+import { NOT_AUTHOR, PHOTOS_PER_MAP, type Note, type NoteInput } from "../../shared/protocol";
 import type { Env } from "../env";
 import { json, text } from "../http";
 import {
@@ -31,15 +31,17 @@ export async function writeWithNextSeq<T>(db: D1Database, mapId: string, write: 
   return written.results[0];
 }
 
-async function conflict(db: D1Database, mapId: string, id: string): Promise<Response> {
-  const current = await findNote(db, mapId, id);
-  return current ? json(current, 409) : text("Not found", 404);
+/** Explains a refused edit or delete: the note is gone, someone else wrote it, or it changed since the visitor saw it. */
+function refusal(current: Note | null, visitor: string): Response {
+  if (!current) return text("Not found", 404);
+  return current.visitor === visitor ? json(current, 409) : text(NOT_AUTHOR, 403);
 }
 
 /** Adds a note while the map and the site have room for its photos; they go to R2 first and leave it if no row is saved. */
 async function createNote(
   { DB: db, PHOTOS: bucket }: Env,
   mapId: string,
+  visitor: string,
   note: NoteInput,
   photos: Uint8Array[],
   thumbs: Uint8Array[],
@@ -64,7 +66,7 @@ async function createNote(
        ON CONFLICT (map_id, id) DO NOTHING
        RETURNING ${NOTE_COLUMNS}`,
     )
-    .bind(note.id, mapId, note.kaek, note.lat, note.lng, note.text, note.visitor, Date.now(), count, PHOTOS_PER_MAP, SITE_PHOTO_LIMIT);
+    .bind(note.id, mapId, note.kaek, note.lat, note.lng, note.text, visitor, Date.now(), count, PHOTOS_PER_MAP, SITE_PHOTO_LIMIT);
   const created = await writeWithNextSeq<Note>(db, mapId, insert).catch(async (error: unknown) => {
     await findOrDropPhotos();
     throw error;
@@ -76,42 +78,47 @@ async function createNote(
   return sitePhotos + count > SITE_PHOTO_LIMIT ? text(SITE_LIMIT_REACHED, 503) : text("Photo limit reached", 507);
 }
 
-/** Edits a note's text only if it still has the edit's base `seq`; a note without photos keeps some text. */
-async function editNote(db: D1Database, mapId: string, note: NoteInput, seq: number): Promise<Response> {
+/** Edits a note's text only for its author and only if it still has the edit's base `seq`; a note without photos keeps some text. */
+async function editNote(db: D1Database, mapId: string, visitor: string, note: NoteInput, seq: number): Promise<Response> {
   const update = db
     .prepare(
-      `UPDATE notes SET text = ?1, visitor = ?2, updated_at = ?3, seq = (SELECT next_seq FROM maps WHERE id = ?4)
-       WHERE map_id = ?4 AND id = ?5 AND seq = ?6 AND deleted_at IS NULL AND (photos > 0 OR ?1 <> '')
+      `UPDATE notes SET text = ?1, updated_at = ?2, seq = (SELECT next_seq FROM maps WHERE id = ?3)
+       WHERE map_id = ?3 AND id = ?4 AND seq = ?5 AND visitor = ?6 AND deleted_at IS NULL AND (photos > 0 OR ?1 <> '')
        RETURNING ${NOTE_COLUMNS}`,
     )
-    .bind(note.text, note.visitor, Date.now(), mapId, note.id, seq);
+    .bind(note.text, Date.now(), mapId, note.id, seq, visitor);
   const edited = await writeWithNextSeq<Note>(db, mapId, update);
   if (edited) return json(edited);
   const current = await findNote(db, mapId, note.id);
-  if (!current) return text("Not found", 404);
-  const emptiesTextOnlyNote = note.text === "" && current.photos === 0 && current.seq === seq && current.deleted_at === null;
-  return emptiesTextOnlyNote ? text("Bad note", 400) : json(current, 409);
+  const unchanged = current?.visitor === visitor && current.seq === seq && current.deleted_at === null;
+  return unchanged && note.text === "" && current.photos === 0 ? text("Bad note", 400) : refusal(current, visitor);
 }
 
-export async function saveNote(env: Env, mapId: string, id: string, request: Request): Promise<Response> {
+export async function saveNote(env: Env, mapId: string, visitor: string, id: string, request: Request): Promise<Response> {
   const body = await parseNoteRequest(request, id);
   if (!body) return text("Bad note", 400);
   const { note, photos, thumbs } = body;
-  return note.seq === undefined ? createNote(env, mapId, note, photos, thumbs) : editNote(env.DB, mapId, note, note.seq);
+  return note.seq === undefined ? createNote(env, mapId, visitor, note, photos, thumbs) : editNote(env.DB, mapId, visitor, note, note.seq);
 }
 
-/** Deletes a note only if it still has the `seq` the deleting visitor saw, then its photos. */
-export async function deleteNote({ DB: db, PHOTOS: bucket }: Env, mapId: string, id: string, seqParam: string | null): Promise<Response> {
+/** Deletes a note only for its author and only if it still has the `seq` they saw, then its photos. */
+export async function deleteNote(
+  { DB: db, PHOTOS: bucket }: Env,
+  mapId: string,
+  visitor: string,
+  id: string,
+  seqParam: string | null,
+): Promise<Response> {
   const seq = parseSeq(seqParam);
   if (seq === null) return text("Bad version", 400);
   const update = db
     .prepare(
       `UPDATE notes SET deleted_at = ?1, updated_at = ?1, seq = (SELECT next_seq FROM maps WHERE id = ?2)
-       WHERE map_id = ?2 AND id = ?3 AND seq = ?4 AND deleted_at IS NULL RETURNING ${NOTE_COLUMNS}`,
+       WHERE map_id = ?2 AND id = ?3 AND seq = ?4 AND visitor = ?5 AND deleted_at IS NULL RETURNING ${NOTE_COLUMNS}`,
     )
-    .bind(Date.now(), mapId, id, seq);
+    .bind(Date.now(), mapId, id, seq, visitor);
   const deleted = await writeWithNextSeq<Note>(db, mapId, update);
-  if (!deleted) return conflict(db, mapId, id);
+  if (!deleted) return refusal(await findNote(db, mapId, id), visitor);
   if (deleted.photos) await deleteNotePhotos(bucket, mapId, id, deleted.photos).catch((error: unknown) => console.error(error));
   return json(deleted);
 }
